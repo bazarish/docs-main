@@ -8,8 +8,8 @@ handling of it:
 | `type` | What it carries | What the recipient does |
 |---|---|---|
 | `text` | the text | shows it |
-| `file` | name, size, sha256, mime - and the bytes too when the file fits one message | keeps carried bytes in the account; otherwise offers to fetch them client to client |
-| `image` | the picture itself, bytes in the envelope | decodes it, keeps it in the account, draws it |
+| `file` | name, size, sha256, mime - and the bytes too when the file fits one message; a text | keeps carried bytes in the account; otherwise offers to fetch them client to client |
+| `image` | the picture itself, bytes in the envelope; a text | decodes it, keeps it in the account, draws it below the text |
 | `audio` | Opus audio, bytes in the envelope | keeps it in the account, plays it on a press |
 | `contact.request`, `reaction`, `receipt`, `call.*`, `account.*`, `device.*` | as their names say | as documented elsewhere |
 
@@ -30,6 +30,32 @@ limit other than the time the transfer takes.
 
 The message that announces a transfer is a small message like any other: the
 progress bar belongs to the transfer that follows it, not to the announcement.
+
+## Albums
+
+A picture or a file may carry a `text`. The text and the media share the room a
+message leaves for media (*Size*): the text takes at most `kMaxMediaBytes` minus
+the bytes the message carries, and a file offered for a transfer carries none.
+
+An `image` or a `file` may name an album: `album` holds the `id` of the message
+that heads it, a message of the same sender in the same conversation. The head is
+any message with a bubble of its own (a `text`, an `image`, a `file`); it carries
+no `album` itself. A post is sent as its head - the first attachment, with the
+text - followed by the rest, each naming the head. An album holds at most 10
+messages (`kMaxAlbumItems`); a sender with more starts the next album.
+
+The reader draws an album as one bubble: the head's text on top, then every
+picture of the album as a mosaic, then every file as a column. Members join the
+album by its id whether the head has arrived yet or not. A reaction, a reply and
+an edit name the head; deleting or forwarding the bubble acts on every message
+of the album, and a forwarded album gets new ids with its new head.
+
+An `audio` joins no album and heads none: a reader logs an `audio` carrying
+`album`, or a message naming an `audio` as its album, as an error and draws that
+message on its own.
+
+A message that joins an album already shown is announced as an addition to it,
+named by the head's text, or by the head's attachment when it has no text.
 
 ## Encoding
 
@@ -81,12 +107,13 @@ request to send it as a file, and nothing is delivered.
 What a message may carry besides its media is fixed, so the room left for the
 media is too. Of the 512 KiB, sealing takes 1200 bytes (`kHybridSealOverheadBytes`,
 the hybrid frame around a body of 64 KiB or more), and the heaviest picture, voice
-or file message spends 18274 more on everything that is not its bytes
+or file message spends 18356 more on everything that is not its bytes or its text
 (`kMediaMessageReserveBytes`: the first reply's `bootstrap` block with its two
 epoch keys, the `auth` block with both signatures and the device certificate,
-`knows` with 32 device ids, a reply to a message id of 64 bytes, the
-forwarded mark, a name and a type of 255 bytes each). That leaves **504814 bytes**
-for a picture, a voice note or a file carried inside one message
+`knows` with 32 device ids, a reply to a message id of 64 bytes, an album id of
+64 bytes, the forwarded mark, a name and a type of 255 bytes each). That leaves
+**504732 bytes** for a picture, a voice note or a file carried inside one message
+together with its text
 (`kMaxMediaBytes`). A test holds the heaviest such message, with one device id in
 `knows`, within 64 bytes of the limit plus the 31 ids it leaves out. A name, a type or a reply id longer
 than those bounds is refused before sending.
@@ -316,8 +343,8 @@ address of its own adds nothing.
 | `device.chat-pin` | device | One conversation pinned or unpinned, on every device of the account. |
 | `contact.request` | contact | Carries a `bootstrap` block (`kind`, `epochs` - the account's current and next epoch keys, as the card publishes them -, `dest`, `servingKey`, `cardKey`, `pass`) plus `text`, and the author device's certificate in `auth`. The reader takes the `epochs` of a bootstrap only when a primary device wrote the message; otherwise it fetches the card (`Identity.md`, Epoch keys). The `dest` must be a b33. The first message; see `Contacts.md`. |
 | `contact.accept` | content | Agreeing to a received `contact.request`: an empty-bodied message whose first-reply `bootstrap` delivers our descriptor + our pass to the requester, making the pair mutual contacts. The requester's client completes adding the contact automatically and surfaces a note. See `Contacts.md`. |
-| `file` | content | `name`, `size`, `sha256` and `mime`, plus `data` - the bytes - when the file is at most `kMaxMediaBytes`. Without `data` it is an announcement: the bytes stay on the sender's disk until the recipient asks for them. See `api/FileTransfer.md`. |
-| `image` | content | A picture, carried inline: the bytes travel in the envelope. Its body block is named `image`. |
+| `file` | content | `name`, `size`, `sha256` and `mime`, plus `data` - the bytes - when the file is at most `kMaxMediaBytes`. Without `data` it is an announcement: the bytes stay on the sender's disk until the recipient asks for them. Optional `text` and `album` (*Albums*). See `api/FileTransfer.md`. |
+| `image` | content | A picture, carried inline: the bytes travel in the envelope. Its body block is named `image`. Optional `text` and `album` (*Albums*). |
 | `audio` | content | A voice note, carried inline like `image`. Its body block is named `audio` and holds `durationMs`, `size` and the Opus bytes in `data`; the receiver draws the waveform from the audio. |
 | `receipt` | content | `ref` (the read message's `id`). A **read** receipt - the recipient's client sends it only on a genuine read (the chat is open, the app window focused, and the message scrolled into the visible area), confirming the "green" delivery state below. `ref` is the newest read incoming id, so it acknowledges that message and every earlier one **the sender got as far as the recipient's server** (a read high-water); one that never arrived is not carried up by it. While a device is taking in the backlog it found on coming online, it sends no receipt and no `device.read`; once the backlog is in, it sends at most one receipt per conversation, and only for a read newer than what the account's other devices reported (`device.read`), since those devices have answered for theirs. Optional/toggleable. **Never sent about a contact request**: reading a request is not answering it, and a requester who learns that a stranger's client is running and has opened their message has been told something they never agreed to be told. Until the request is accepted, the requester's own plate stops at *delivered*. |
 | `reaction` | content | A reaction to a message: `ref` (the target message's `id`), `text` (**at most 4 characters and 20 bytes** - enough for an emoji with a modifier or a joined pair; **empty removes** the reactor's reaction). Both limits are checked when sending and again on receipt, where an oversized one is dropped. One reaction per user per message - a new one overwrites the old at every recipient. A single sealed delivery to the peer. Clients render it as a chip on the target message. See *Reactions*. |
@@ -442,7 +469,8 @@ recipient finds the message whose `id` equals `ref` and replaces its `text` and
 - **Bots** edit their own keyboard message on a callback - the behaviour in which
   a message changes in response to a button press - by sending an `edit` whose
   `ref` is the callback's `ref`.
-- **Users** edit their own line: the client updates its local copy and sends an
+- **Users** edit their own line, or the text of their own picture or file (its
+  media stays): the client updates its local copy and sends an
   `edit` so the peer updates theirs. A message that never left - still in the
   outbox in a letter of its own and not on its way - is rewritten there with the
   new text and sent as the message itself, and no `edit` is sent.

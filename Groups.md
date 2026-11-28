@@ -82,7 +82,7 @@ additive fields:
   therefore names the same message on every screen, and the author's other
   devices already hold that id from their own echo (`DeviceSync.md`). The host
   refuses a post whose id it has already relayed.
-- `replyTo` is passed on unchanged. `after` names the post the host relayed
+- `replyTo`, `text` and `album` are passed on unchanged. `after` names the post the host relayed
   before this one, so every member places posts in the host's order.
 - `sentAt` is the moment the host accepted the post. It is the same in every
   copy and in the history a newcomer receives, so history sorts into the past.
@@ -112,8 +112,8 @@ message carries.
 
 - The author edits or deletes their post as any message: `edit` / `delete` to
   the host. The host checks that the post is theirs and relays the same
-  `edit` / `delete` to everyone else. Only a text post is edited; an edit to a
-  picture, a voice note or a file is ignored.
+  `edit` / `delete` to everyone else. A text post, and the text of a picture or a
+  file, are edited; an edit to a voice note is ignored.
 - An admin deletes another member's post with `bot.command` `delete <id>`. The
   host relays the `delete` to everyone except the author. The author's own copy
   stays: it is their outgoing message, and a `delete` applies only to messages
