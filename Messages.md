@@ -37,10 +37,10 @@ A picture or a file may carry a `text`. The text and the media share the room a
 message leaves for media (*Size*): the text takes at most `kMaxMediaBytes` minus
 the bytes the message carries, and a file offered for a transfer carries none.
 
-An `image` or a `file` may name an album: `album` holds the `id` of the message
+An `image` or a `file` may join an album: `partOf` holds the `id` of the message
 that heads it, a message of the same sender in the same conversation. The head is
 any message with a bubble of its own (a `text`, an `image`, a `file`); it carries
-no `album` itself. A post is sent as its head - the first attachment, with the
+no `partOf` itself. A post is sent as its head - the first attachment, with the
 text - followed by the rest, each naming the head. An album holds at most 10
 messages (`kMaxAlbumItems`); a sender with more starts the next album.
 
@@ -51,7 +51,7 @@ an edit name the head; deleting or forwarding the bubble acts on every message
 of the album, and a forwarded album gets new ids with its new head.
 
 An `audio` joins no album and heads none: a reader logs an `audio` carrying
-`album`, or a message naming an `audio` as its album, as an error and draws that
+`partOf`, or a message that is part of an `audio`, as an error and draws that
 message on its own.
 
 A message that joins an album already shown is announced as an addition to it,
@@ -110,7 +110,7 @@ the hybrid frame around a body of 64 KiB or more), and the heaviest picture, voi
 or file message spends 18356 more on everything that is not its bytes or its text
 (`kMediaMessageReserveBytes`: the first reply's `bootstrap` block with its two
 epoch keys, the `auth` block with both signatures and the device certificate,
-`knows` with 32 device ids, a reply to a message id of 64 bytes, an album id of
+`knows` with 32 device ids, a reply to a message id of 64 bytes, a `partOf` of
 64 bytes, the forwarded mark, a name and a type of 255 bytes each). That leaves
 **504732 bytes** for a picture, a voice note or a file carried inside one message
 together with its text
@@ -343,8 +343,8 @@ address of its own adds nothing.
 | `device.chat-pin` | device | One conversation pinned or unpinned, on every device of the account. |
 | `contact.request` | contact | Carries a `bootstrap` block (`kind`, `epochs` - the account's current and next epoch keys, as the card publishes them -, `dest`, `servingKey`, `cardKey`, `pass`) plus `text`, and the author device's certificate in `auth`. The reader takes the `epochs` of a bootstrap only when a primary device wrote the message; otherwise it fetches the card (`Identity.md`, Epoch keys). The `dest` must be a b33. The first message; see `Contacts.md`. |
 | `contact.accept` | content | Agreeing to a received `contact.request`: an empty-bodied message whose first-reply `bootstrap` delivers our descriptor + our pass to the requester, making the pair mutual contacts. The requester's client completes adding the contact automatically and surfaces a note. See `Contacts.md`. |
-| `file` | content | `name`, `size`, `sha256` and `mime`, plus `data` - the bytes - when the file is at most `kMaxMediaBytes`. Without `data` it is an announcement: the bytes stay on the sender's disk until the recipient asks for them. Optional `text` and `album` (*Albums*). See `api/FileTransfer.md`. |
-| `image` | content | A picture, carried inline: the bytes travel in the envelope. Its body block is named `image`. Optional `text` and `album` (*Albums*). |
+| `file` | content | `name`, `size`, `sha256` and `mime`, plus `data` - the bytes - when the file is at most `kMaxMediaBytes`. Without `data` it is an announcement: the bytes stay on the sender's disk until the recipient asks for them. Optional `text` and `partOf` (*Albums*). See `api/FileTransfer.md`. |
+| `image` | content | A picture, carried inline: the bytes travel in the envelope. Its body block is named `image`. Optional `text` and `partOf` (*Albums*). |
 | `audio` | content | A voice note, carried inline like `image`. Its body block is named `audio` and holds `durationMs`, `size` and the Opus bytes in `data`; the receiver draws the waveform from the audio. |
 | `receipt` | content | `ref` (the read message's `id`). A **read** receipt - the recipient's client sends it only on a genuine read (the chat is open, the app window focused, and the message scrolled into the visible area), confirming the "green" delivery state below. `ref` is the newest read incoming id, so it acknowledges that message and every earlier one **the sender got as far as the recipient's server** (a read high-water); one that never arrived is not carried up by it. While a device is taking in the backlog it found on coming online, it sends no receipt and no `device.read`; once the backlog is in, it sends at most one receipt per conversation, and only for a read newer than what the account's other devices reported (`device.read`), since those devices have answered for theirs. Optional/toggleable. **Never sent about a contact request**: reading a request is not answering it, and a requester who learns that a stranger's client is running and has opened their message has been told something they never agreed to be told. Until the request is accepted, the requester's own plate stops at *delivered*. |
 | `reaction` | content | A reaction to a message: `ref` (the target message's `id`), `text` (**at most 4 characters and 20 bytes** - enough for an emoji with a modifier or a joined pair; **empty removes** the reactor's reaction). Both limits are checked when sending and again on receipt, where an oversized one is dropped. One reaction per user per message - a new one overwrites the old at every recipient. A single sealed delivery to the peer. Clients render it as a chip on the target message. See *Reactions*. |
