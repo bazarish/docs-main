@@ -219,10 +219,10 @@ that lost that choice still opens.
   another primary device in that pause is taken instead. A card is never
   published without both: a primary device about to publish one makes a missing
   key for the current or the next epoch at once.
-- The private halves travel to the account's other devices in `device.epochs`
-  (`DeviceSync.md`); the public halves travel in the card, which a primary device
-  sends every contact (`account.card`) when what it last sent leaves less than one
-  epoch ahead.
+- The private halves travel to the account's other devices in `device.epochs`,
+  each sealed to the receiving device's own key (`DeviceSync.md`); the public
+  halves travel in the card, which a primary device sends every contact
+  (`account.card`) when what it last sent leaves less than one epoch ahead.
 - A sender seals each attempt to the key of the epoch current at that attempt
   (`Messages.md`). A sender that holds no key for the current epoch keeps the
   message and fetches the recipient's card for the keys. Only a card that came
