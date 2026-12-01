@@ -90,6 +90,7 @@ docs-main/                       # this repository - canonical protocol specific
 |-- Messages.md                  # two-layer message typing, content-type registry
 |-- Bots.md                      # bots & interactive messages
 |-- Groups.md                    # groups and channels as a relaying bot
+|-- Seeder.md                    # an account that keeps and seeds its users' torrents
 |-- Errors.md                    # typed error registry
 |-- ThreatModel.md               # what each party learns and can do
 +-- api/
@@ -101,7 +102,7 @@ docs-main/                       # this repository - canonical protocol specific
     |-- SignInWithKey.md         # authentication by signature
     |-- ServicePortal.md         # sign-in-with-key portal, account onboarding, grants
     |-- CoreService.md     # internal server <-> server service API
-    |-- FileTransfer.md          # direct client-to-client file transfer over I2P
+    |-- FileTransfer.md          # files over encrypted torrents between clients over I2P
     |-- Calls.md                 # call signaling and media tunnels
     |-- AdminPanel.md            # server status + management web panel
     +-- Storage.md               # storage backend interface

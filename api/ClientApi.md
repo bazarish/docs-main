@@ -156,8 +156,8 @@ non-Latin alphabet). A value over either cap is refused where it is typed.
 
 ### Files (see `FileTransfer.md`)
 
-A file is announced in the message and transferred directly between the two clients over a one-time I2P
-destination when the recipient asks for it.
+A file over the message limit travels as a torrent between the clients over I2P; the message names the
+torrent.
 
 ### Reseed
 

@@ -72,8 +72,6 @@ Aliases are global on the single resolver.
 
 ## Transport: direct dialling
 
-Mirrors the direct file-transfer fetch (`FileTransfer.md`).
-
 The client dials `srv` (card fetch) or the resolver's b32 (alias resolve) itself,
 over a **fresh transient I2P destination**. I2P encrypts the stream end to end to
 the destination, and the `.b32.i2p` address is itself a commitment to the

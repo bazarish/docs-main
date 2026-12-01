@@ -80,7 +80,8 @@ fields, each non-empty, no other field, and `v` 1.
   and by nothing else, and whoever holds one **refuses any that is not newer** -
   the server service (`api/ClientApi.md`) and every contact - so a device holding
   an old copy cannot republish it and revert the account's routing.
-- `kind` - `user`, `bot` or `chat` (a group or channel host, `Groups.md`): what
+- `kind` - `user`, `bot`, `chat` (a group or channel host, `Groups.md`) or
+  `seeder` (`Seeder.md`): what
   kind of account signed the card. It is fixed when the account is made, every
   card carries it, and a card without it is refused. A client draws a contact by
   it; it is the owner's own statement, so it decides rendering and never trust.

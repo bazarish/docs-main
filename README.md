@@ -19,6 +19,7 @@ component implements.
 - [Messages](Messages.md) - delivery class vs content type; the content-type registry
 - [Bots](Bots.md) - bots as ordinary identities; commands, inline keyboards, callbacks
 - [Groups](Groups.md) - groups and channels as a relaying bot; the `group` block, names, roles, reactions
+- [Seeder](Seeder.md) - an account that keeps and seeds its users' torrents, holding no key
 - [DeviceSync](DeviceSync.md) - multi-device enrollment and E2E state sync
 - [Presence](Presence.md) - online and typing, directly between devices over I2P
 - [Errors](Errors.md) - typed error registry
@@ -31,7 +32,7 @@ component implements.
   - [SignInWithKey](api/SignInWithKey.md) - authentication by signature: the signed request, the login challenge and blob, and who consumes a signature
   - [ServicePortal](api/ServicePortal.md) - sign-in-with-key portal, account onboarding, grants
   - [CoreService](api/CoreService.md) - internal server <-> server service API
-  - [FileTransfer](api/FileTransfer.md) - direct client-to-client file transfer over I2P
+  - [FileTransfer](api/FileTransfer.md) - files over encrypted torrents between clients over I2P
   - [Storage](api/Storage.md) - pending-content storage backends
   - [Calls](api/Calls.md) - audio calls
   - [AdminPanel](api/AdminPanel.md) - server status + management web panel (sign-in-with-key)

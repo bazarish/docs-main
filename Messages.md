@@ -28,14 +28,14 @@ inside the message; a larger one keeps the announcement: the metadata travels in
 the message, the bytes travel client to client on demand, and the size has no
 limit other than the time the transfer takes.
 
-The message that announces a transfer is a small message like any other: the
-progress bar belongs to the transfer that follows it, not to the announcement.
+The message that names a torrent is a small message like any other: the
+progress bar belongs to the transfer that follows it, not to the message.
 
 ## Albums
 
 A picture or a file may carry a `text`. The text and the media share the room a
 message leaves for media (*Size*): the text takes at most `kMaxMediaBytes` minus
-the bytes the message carries, and a file offered for a transfer carries none.
+the bytes the message carries, and a file sent as a torrent carries none.
 
 An `image` or a `file` may join an album: `partOf` holds the `id` of the message
 that heads it, a message of the same sender in the same conversation. The head is
@@ -118,9 +118,9 @@ together with its text
 `knows`, within 64 bytes of the limit plus the 31 ids it leaves out. A name, a type or a reply id longer
 than those bounds is refused before sending.
 
-A larger file is announced: `sendFile` puts only its metadata (name, size,
-sha256, mime) in the message and the bytes travel client to client over a
-one-time destination, so it never enters a mailbox and its size has no limit
+A larger file is sent as a torrent: the message carries its metadata (name, size,
+sha256, mime) and the torrent's ticket, and the bytes travel between clients over
+I2P (`api/FileTransfer.md`), so it never enters a mailbox and its size has no limit
 other than the time the transfer takes. Pictures sent from the composer are
 scaled and re-encoded to fit.
 
@@ -343,7 +343,12 @@ address of its own adds nothing.
 | `device.chat-pin` | device | One conversation pinned or unpinned, on every device of the account. |
 | `contact.request` | contact | Carries a `bootstrap` block (`kind`, `epochs` - the account's current and next epoch keys, as the card publishes them -, `dest`, `servingKey`, `cardKey`, `pass`) plus `text`, and the author device's certificate in `auth`. The reader takes the `epochs` of a bootstrap only when a primary device wrote the message; otherwise it fetches the card (`Identity.md`, Epoch keys). The `dest` must be a b33. The first message; see `Contacts.md`. |
 | `contact.accept` | content | Agreeing to a received `contact.request`: an empty-bodied message whose first-reply `bootstrap` delivers our descriptor + our pass to the requester, making the pair mutual contacts. The requester's client completes adding the contact automatically and surfaces a note. See `Contacts.md`. |
-| `file` | content | `name`, `size`, `sha256` and `mime`, plus `data` - the bytes - when the file is at most `kMaxMediaBytes`. Without `data` it is an announcement: the bytes stay on the sender's disk until the recipient asks for them. Optional `text` and `partOf` (*Albums*). See `api/FileTransfer.md`. |
+| `file` | content | `name`, `size`, `sha256` and `mime`, plus `data` - the bytes - when the file is at most `kMaxMediaBytes`. Without `data` it names a torrent in `torrent`, and a folder's files in `files`. Optional `text` and `partOf` (*Albums*). See `api/FileTransfer.md`. |
+| `file.seed` | content | `infohash`: asks the chat a torrent came from to seed it. A silent service message. See `api/FileTransfer.md`, *Seeding*. |
+| `seed` | content | To a seeder: a torrent to keep and seed, `seed` = `{torrent, peers}`. See `Seeder.md`. |
+| `seed.stop` | content | To a seeder: `infohash`, or `all: true`. See `Seeder.md`. |
+| `seeder.state` | content | From a seeder: its service, quota and the files whose state changed. A silent service message. See `Seeder.md`. |
+| `seeder.ack` | content | To a seeder: `ref`, the `seeder.state` taken. See `Seeder.md`. |
 | `image` | content | A picture, carried inline: the bytes travel in the envelope. Its body block is named `image`. Optional `text` and `partOf` (*Albums*). |
 | `audio` | content | A voice note, carried inline like `image`. Its body block is named `audio` and holds `durationMs`, `size` and the Opus bytes in `data`; the receiver draws the waveform from the audio. |
 | `receipt` | content | `ref` (the read message's `id`). A **read** receipt - the recipient's client sends it only on a genuine read (the chat is open, the app window focused, and the message scrolled into the visible area), confirming the "green" delivery state below. `ref` is the newest read incoming id, so it acknowledges that message and every earlier one **the sender got as far as the recipient's server** (a read high-water); one that never arrived is not carried up by it. While a device is taking in the backlog it found on coming online, it sends no receipt and no `device.read`; once the backlog is in, it sends at most one receipt per conversation, and only for a read newer than what the account's other devices reported (`device.read`), since those devices have answered for theirs. Optional/toggleable. **Never sent about a contact request**: reading a request is not answering it, and a requester who learns that a stranger's client is running and has opened their message has been told something they never agreed to be told. Until the request is accepted, the requester's own plate stops at *delivered*. |
@@ -394,8 +399,9 @@ client can set the field on anything it sends. Recipients render it as a
 was passed on rather than typed here.
 
 What travels is what the forwarding device holds: text always; a voice message and
-a picture, which travel inside the message; a file only while its bytes are still
-on that device, since a file is announced from a path and served from it.
+a picture, which travel inside the message; a file only while its bytes are on that
+device, and a received file passed on becomes a torrent of its own
+(`api/FileTransfer.md`).
 
 Two further fields are additive and may be carried by any content message:
 
@@ -687,15 +693,14 @@ across a restart included. The protocol fixes the following:
   whose current epoch key the sender does not hold waits until it arrives
   (`Identity.md`, Epoch keys), and a self-message for a device that is revoked is
   withdrawn.
-- A call signal, a file request and a file offer are worth sending only for a
-  while (`api/Calls.md`, `api/FileTransfer.md`); one that waits longer is dropped
-  from the outbox and reported as out of date.
+- A call signal is worth sending only for a while (`api/Calls.md`); one that
+  waits longer is dropped from the outbox and reported as out of date.
 - Repeating a delivery is idempotent. The delivery id is derived from the message
   and the recipient mailbox, so a server that has already stored the envelope
   recognises the repetition and stores no second copy. A delivery whose answer
   was lost is therefore simply sent again.
 
-## Files: carried when small, otherwise announced and transferred directly
+## Files: carried when small, otherwise sent as a torrent
 
 A file of at most `kMaxMediaBytes` (*Size*) is **carried**: the `file` message
 holds `{name, size, sha256, mime, data}`, the bytes travel and are kept like a
@@ -704,34 +709,17 @@ against `data`; a message where they differ is refused. A carried file is
 echoed to the sender's other devices with its bytes and may be kept in Saved
 messages.
 
-A larger file never enters a mailbox envelope or any storage. The message
-**announces** it and the
-bytes stay with the sender until the recipient asks for them, at which point the
-sender serves that one file over a one-time I2P destination (full design in
-`api/FileTransfer.md`):
-
-1. The sender hashes the plaintext and sends `type: "file"` carrying
-   `{name, size, sha256, mime}` - all end-to-end encrypted, no bytes.
-2. When the recipient wants it, its client sends a silent `file.request`; the
-   sender answers `file.offer` with a one-time destination and the key it
-   encrypted a temporary ciphertext with (CMS password-based envelope, AES-256 -
-   standard primitives only).
-3. The recipient connects to that destination, streams the ciphertext with
-   `offset`-based resume, verifies the announced digest and decrypts. Each
-   attempt dials from a **fresh** destination, so a resumed transfer is
-   unlinkable to the one it continues.
-4. `file.unavailable` is returned when the sender does not hold the file.
+A larger file or a folder never enters a mailbox envelope or any storage on a
+server. The message names an encrypted torrent - `{name, size, sha256, mime,
+torrent}` - and the bytes go between the clients over I2P (`api/FileTransfer.md`).
+A seeder the sender uses keeps the ciphertext available while the sender is
+offline (`Seeder.md`).
 
 For a picture or a voice note the path is fixed: always inline. For a file the
 sender chooses by size alone, once, when it sends: carried up to
-`kMaxMediaBytes`, announced above it. A message over the limit is refused by the
+`kMaxMediaBytes`, a torrent above it. A message over the limit is refused by the
 client before sending (*Size*), and the server's `MESSAGE_TOO_LARGE` is a final
 refusal.
-
-The messaging server never carries a file's bytes, so a **quota-constrained
-recipient can receive arbitrarily large content**, and no third party holds the
-ciphertext at any point. The constraint that follows: a file is available only
-while the sender is online and still holds it, which `TransferState` reports.
 
 ## Calls
 

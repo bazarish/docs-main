@@ -1,146 +1,93 @@
 # File transfer
 
-A file is **announced**, not uploaded. The message carries the file's name, size
-and digest; the bytes stay on the sender's disk until the recipient asks for
-them, at which point the sender creates a one-time I2P destination and serves that
-one file over it. Nothing is ever stored on a third party's disk.
+A file of at most `kMaxMediaBytes` travels inside its message (`Messages.md`,
+*Files*). A larger file or a folder travels as a **torrent** between the clients
+over I2P: the message names the torrent, and the bytes go from peer to peer.
+Nothing is stored on the messaging server.
 
 ```
  sender                                                     recipient
  ------                                                     ---------
- sendFile: hash + announce {name,size,sha256}  ---------->  file bubble, "Download"
+ build an encrypted torrent of the file
+ seed it from a one-time destination
+ file {name,size,sha256,mime,torrent} ----------------->    file bubble, "Save"
                                                                   |
-              <---------------- file.request {fileId} ------------+
- encrypt to a temp ciphertext (fresh key)
- raise a one-time destination (b33)
-              -------------- file.offer {host,header,key,sha256,size} ->
-                                                            connect, stream, resume
-              <================ direct I2P stream ==================
- tear the destination down, drop the temp    ------------>  verify digest, decrypt
+              <------------- file.seed {infohash} ----------------+
+              <============ BitTorrent over I2P ====================
+                                                            verify pieces, then sha256
 ```
 
 ## What the message carries
 
 ```
-"file": { "name": ..., "size": <plaintext bytes>, "sha256": <plaintext digest>, "mime": ... }
+"file": {
+  "name": ..., "size": <plaintext bytes>, "sha256": <plaintext digest>, "mime": ...,
+  "torrent": { "infohash": <hex>, "key": <hex>, "peers": [<b32>, ...], "dht": {"host", "port"} },
+  "files": [ {"path", "size"}, ... ]
+}
 ```
 
-The digest is over the **plaintext**, so the recipient checks that what it finally
-holds is what was announced, independently of how many transfer attempts it took
-and of the per-transfer encryption below. It hashes while decrypting and removes
-the result when the digests differ: a file changed at the sender's path after it
-was announced is refused.
+- `infohash` - the torrent's BEP 3 info hash.
+- `key` - 32 random bytes, the file key of an encrypted torrent. A plain torrent has
+  no `key`.
+- `peers` - up to 8 b32 addresses that hold the data: the sender's seeding
+  destination and the destinations of the seeders serving the sender (`Seeder.md`).
+- `dht` - a group host's DHT node, where the peers of a file posted in a group are
+  found (`Groups.md`). A file in a one-to-one chat has none.
+- `files` - a folder's files in order, each path `/`-separated UTF-8. A single file
+  has none; a folder's `mime` is `inode/directory`.
 
-## Files and pictures
+`sha256` is over the plaintext, the files' bytes one after another for a folder. A
+plain torrent taken from elsewhere carries no `sha256`; its pieces are its only
+check.
 
-A file of at most `kMaxMediaBytes` travels inside its message with its bytes in
-`data`, as a picture does, and nothing here applies to it (`Messages.md`, *Files*);
-everything below is about a larger file, which is announced and fetched
-directly. A message the recipient's server refuses as too large is reported as
-refused and is not turned into a transfer.
+## Encrypted torrent
 
-## Service messages
+Every file sent in a chat travels as an encrypted torrent:
 
-All four are ordinary sealed E2E messages, silent (never a chat bubble):
+- Content: AES-256-CTR under `HKDF-SHA256(key, info "bazarish torrent content v1")`,
+  the counter at byte offset / 16, so any piece encrypts and decrypts on its own.
+  Pieces are hashed over the ciphertext, and the plaintext `sha256` is checked
+  when the fetch is whole.
+- Name: `bazarish-encrypted-` followed by base64url of the UTF-8 name sealed with
+  ChaCha20-Poly1305 under `HKDF-SHA256(key, label "bazarish torrent name v1")` and a
+  random nonce. A client holding the key shows the original name.
+- Length: one single-file torrent over all the files one after another, padded to
+  the Padme length (Nikitin et al., PURBs, 2019). A peer sees neither names, count nor
+  sizes of a folder's files; the `files` list in the message lays the stream out on
+  disk.
+- No DHT: the info hash is never announced to a public DHT. Peers come from
+  `peers` and `dht` in the message.
 
-| Type | Direction | Payload |
-|---|---|---|
-| `file.request` | recipient -> sender | `fileId` (the announcing message's id), `ask` (a fresh random id for this request) |
-| `file.offer` | sender -> recipient | `offer` = `{fileId, host, header, key, sha256, size}`, `forAsk` (the ask it answers) |
-| `file.unavailable` | sender -> recipient | `fileId` |
-| `file.cancel` | either direction | `fileId`, `ask` (the transfer it stops) |
+Each torrent is seeded from its own one-time destination, so torrents are not
+linked by address. A received file passed on to another chat becomes a new torrent
+with a new key, info hash and destination.
 
-**Devices.** A user's devices share one mailbox, so every one of them sees these
-messages. A request carries a fresh random `ask`, and the offer names the ask it
-answers; a device ignores an offer for an ask it did not issue - the one-time
-destination in it was created for that request alone. A second device requiring the file issues its own request, and
-the sender serves it over a separate destination: several transfers proceed
-concurrently,
-each with its own address, its own progress and its own cancel. On the sending
-side only the device that announced the file (and still holds the bytes) answers
-at all; the others stay silent.
+## Seeding
 
-`file.unavailable` is returned when the file is no longer at the path it was
-announced from, or when the sender could not serve it. A request for a file the
-sender has unsent gets no answer. A request is good for five minutes from its
-`sentAt`. A sender serves a request only if it reads it inside that window. A
-requester that has no offer when the window ends reports the request unanswered
-and sends `file.cancel` with its `ask`. The cancel stops a transfer the sender
-began late in the window, so no destination keeps serving a requester that has
-stopped waiting.
+- The sender seeds a file for one hour after sending it, and for as long as peers
+  keep taking data.
+- `file.seed` (`infohash`) is a silent service message to the chat the file came
+  from. A client sends it when the user saves the file, and again at most every
+  10 minutes while the fetch has no peer. The sender seeds the file again for an
+  hour if its data is still there and says nothing back. A group host passes it to
+  the author of the newest post with that file.
+- A fetched file is seeded for 5 minutes after it is whole.
+- A seeder holds the ciphertext for as long as its quota and the user's timer allow
+  (`Seeder.md`).
 
-## Stopping
+## Plain torrents
 
-A transfer is stopped from **either** side, and stopping it ends **both** halves:
-the side that stops sends `file.cancel`, and the other side ends its half of the
-same transfer on receipt. A transfer costs both of them a destination and a set of
-tunnels, and a stop frees both.
-
-`ask` names the transfer, in both directions, because that is what identifies the
-half: one contact may be pulling the same file onto two devices at once, each over
-its own one-time address and with its own ask. A stop that names one of them
-leaves the other transfer running.
-
-A stop is reported as an ended transfer with its reason, and the side that issued it and the side that was notified are
-distinguished: neither is left with a progress bar that continues to move.
-
-## The one-time destination
-
-The sender serves from a destination created for this transfer and destroyed when
-it ends, and the fetcher dials from a fresh one-time destination **on every
-attempt**. Two transfers between the same two people are therefore not linkable
-by address, and neither is a resumed attempt to the attempt it continues.
-
-The offer's `host` is a b33 (encrypted LeaseSet), and it is shared only inside the
-sealed offer. A recipient refuses an offer whose `host` is not a b33.
-
-## Wire protocol
-
-Over the stream:
-
-```
-fetcher -> server:  offset   (8 bytes, big-endian)
-server  -> fetcher: total    (8 bytes, big-endian), then every byte from offset on
-```
-
-After a dropped stream the fetcher reconnects and sends the next offset. The driver stops after a bounded number of attempts that transfer no
-bytes, so a sender that stops responding does not block the transfer
-indefinitely.
-
-## Encryption and integrity
-
-The sender encrypts the file to a temp ciphertext with a fresh per-transfer key
-(CMS password-based envelope, RFC 3211 PWRI, AES-256-CBC - standard primitives
-only). Encrypting in advance makes arbitrary byte ranges servable and gives the
-digest before the first byte is sent.
-
-The envelope's encrypted content is detached (RFC 5652 lets `encryptedContent`
-be absent): what is served is the bare ciphertext, and the envelope itself - a
-few hundred bytes of recipient info and parameters - travels base64 in the offer
-as `header`. A CMS decoder reads an envelope that carries its content whole into
-memory, so a recipient refuses one that does.
-
-The header, the key and the **ciphertext** digest travel in the sealed offer. The
-recipient assembles the ciphertext, verifies that digest, and only then decrypts:
-a tampered or truncated transfer never yields cleartext.
-
-The whole path is streamed. Neither side ever holds the file whole in memory, so
-a file substantially larger than available memory transfers without difficulty.
-
-## Availability constraint
-
-A file is available only while the sender is online **and** the file remains at
-the path from which it was announced. A client reports the transfer state:
-
-- `eRequested` - asked; waiting for the sender, for at most five minutes from the request's `sentAt`
-- `eRunning` - bytes being transferred (progress is over the ciphertext stream)
-- `eDone`
-- `eFailed` - with the reason, including "the sender no longer has this file"
+A torrent added by a magnet link or a `.torrent` file, or made from an own file in
+Downloads, is a standard BitTorrent torrent: DHT on, the public I2P trackers named
+by b32, its own one-time destination. Passed to a chat, it travels as it is, with no
+`key`.
 
 ## Responsibilities
 
 | Component | Role |
 |---|---|
-| `client-qt` | everything: announce, request, serve (one-time dest + temp ciphertext), fetch with resume, verify, decrypt, and report progress |
-| `server-core` | carries only the small announcement and the four service messages |
-| `facade-http` | nothing - no file streams through a facade |
+| `client-qt` | build, seed, fetch, verify and decrypt torrents; Downloads |
+| `bazarish-bot` | a group host keeps a DHT node; a seeder keeps and seeds the ciphertext |
+| `server-core` | carries only the `file` message and `file.seed` |
+| `facade-http` | nothing streams through a facade |
