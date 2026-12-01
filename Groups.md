@@ -103,10 +103,16 @@ additive fields:
 
 A post that would exceed the size limit (`Messages.md`, *Size*) once `author`
 and the block are added is refused when it arrives, with a notice to its
-author. A file is relayed only with its bytes inside the message (`Messages.md`,
-*Files*); a file offered for a transfer is refused the same way, since the host
-does not serve transfers. A client offers a group no file larger than one
-message carries.
+author.
+
+A file too large for a message is posted as a torrent. The host keeps a torrent
+DHT node at a b32 of its own, kept across restarts. It relays the post with the
+torrent's `peers` empty and `dht: {"host", "port"}` naming that node, and tells
+the node that the author's seeding addresses hold the torrent. Members find the
+author and each other only at that node. A member's client that has no peers
+for such a file sends the host `file.seed` with `infohash`; the host tells the
+node again and passes the ask to the author at most once in ten minutes per
+file, without naming who asked. The host holds no copy of the file.
 
 ## Edits and deletes
 
