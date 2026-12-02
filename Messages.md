@@ -709,7 +709,8 @@ holds `{name, size, sha256, mime, data}`, the bytes travel and are kept like a
 picture's, and nothing is requested or served. The receiver checks `size` and `sha256`
 against `data`; a message where they differ is refused. A carried file is
 echoed to the sender's other devices with its bytes and may be kept in Saved
-messages.
+messages. A file sent as a torrent is echoed to them with its torrent
+(`DeviceSync.md`).
 
 A larger file or a folder never enters a mailbox envelope or any storage on a
 server. The message names an encrypted torrent - `{name, size, sha256, mime,

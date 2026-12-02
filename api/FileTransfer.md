@@ -65,14 +65,23 @@ with a new key, info hash and destination.
 
 ## Seeding
 
-- The sender seeds a file for one hour after sending it, and for as long as peers
-  keep taking data.
+- The sender seeds a file for one hour after sending it. A peer taking data in the
+  last 5 minutes of that hour moves its end an hour on.
+- The user stops seeding a file by hand, from the message or from Downloads.
 - `file.seed` (`infohash`) is a silent service message to the chat the file came
   from. A client sends it when the user saves the file, and again at most every
   10 minutes while the fetch has no peer. The sender seeds the file again for an
   hour if its data is still there and says nothing back. A group host passes it to
-  the author of the newest post with that file.
-- A fetched file is seeded for 5 minutes after it is whole.
+  the author of the newest post with that file. For the account's own file, sent
+  from another of its devices, the ask goes to the account's own devices instead
+  (`DeviceSync.md`).
+- A fetched file is seeded for 5 minutes after it is whole. The account's own file
+  fetched by another of its devices is seeded as the sender seeds it: an hour, on
+  every `file.seed` again, and until the user stops it.
+- Seeded data is checked every 10 seconds. A file that is gone ends its seeding as
+  *moved or deleted*; a file of another size or written after it was shared ends it
+  as *changed or damaged*. Seeding resumes only when the user names a new place for
+  the data and its bytes there match the file's `sha256`.
 - A seeder holds the ciphertext for as long as its quota and the user's timer allow
   (`Seeder.md`).
 
