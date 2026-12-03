@@ -117,8 +117,8 @@ play until the whole file is in.
 
 ## Plain torrents
 
-A torrent added by a magnet link or a `.torrent` file, or made from an own file in
-Downloads, is a standard BitTorrent torrent: DHT on, the public I2P trackers named
+A torrent added by a magnet link or a `.torrent` file, or made in Downloads from an
+own file or folder with the plain kind chosen, is a standard BitTorrent torrent: DHT on, the public I2P trackers named
 by b32, its own one-time destination. Passed to a chat, it travels as it is, with no
 `key`.
 
