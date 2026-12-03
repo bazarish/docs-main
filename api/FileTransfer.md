@@ -74,6 +74,8 @@ fetched.
 
 - The sender seeds a file for one hour after sending it. A peer taking data in the
   last 5 minutes of that hour moves its end an hour on.
+- A torrent made or added in Downloads is seeded with no term. The user switches any
+  seeded torrent between the one-hour term and no term.
 - The user stops seeding a file by hand, from the message or from Downloads.
 - `file.seed` (`infohash`) is a silent service message to the chat the file came
   from. A client sends it when the user saves the file, and again at most every
