@@ -56,8 +56,9 @@ Every file sent in a chat travels as an encrypted torrent:
   the Padme length (Nikitin et al., PURBs, 2019). A peer sees neither names, count nor
   sizes of a folder's files; the `files` list in the message lays the stream out on
   disk.
-- No DHT: the info hash is never announced to a public DHT. Peers come from
-  `peers` and `dht` in the message.
+- Announced like any torrent: on the public DHT and the public I2P trackers, from
+  its own one-time destination. Peers also come from `peers` and `dht` in the
+  message.
 
 Each torrent is seeded from its own one-time destination, so torrents are not
 linked by address. A received file passed on to another chat is the same torrent
@@ -118,9 +119,9 @@ play until the whole file is in.
 ## Plain torrents
 
 A torrent added by a magnet link or a `.torrent` file, or made in Downloads from an
-own file or folder with the plain kind chosen, is a standard BitTorrent torrent: DHT on, the public I2P trackers named
-by b32, its own one-time destination. Passed to a chat, it travels as it is, with no
-`key`.
+own file or folder with the plain kind chosen, is a standard BitTorrent torrent. It is
+announced the same way as an encrypted one. Passed to a chat, it travels as it is,
+with no `key`.
 
 ## Responsibilities
 
