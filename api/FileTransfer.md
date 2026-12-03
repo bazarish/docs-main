@@ -60,8 +60,14 @@ Every file sent in a chat travels as an encrypted torrent:
   `peers` and `dht` in the message.
 
 Each torrent is seeded from its own one-time destination, so torrents are not
-linked by address. A received file passed on to another chat becomes a new torrent
-with a new key, info hash and destination.
+linked by address. A received file passed on to another chat is the same torrent
+with the same key: its message names only the destination of the device passing it,
+and everyone who holds it seeds one swarm.
+
+The receiver of an encrypted single file keeps it in the account's media store as
+the torrent's ciphertext; it is written out as plaintext only where the user saves
+it. A folder, and a plain torrent, is saved where the user chooses before it is
+fetched.
 
 ## Seeding
 
@@ -105,9 +111,9 @@ A `video` message carries the same `file` body as a `file` message
 ## Files that play
 
 A `file` whose name ends in a sound or video extension the client plays is still a
-file: saved where the user chooses, seeded as any file. The receiver fetches it with
-the pieces in order from the first, so it plays while it comes. A video whose index
-comes last does not play until the whole file is in.
+file, kept and seeded as any file. The receiver fetches it with the pieces in order
+from the first, so it plays while it comes. A video whose index comes last does not
+play until the whole file is in.
 
 ## Plain torrents
 
