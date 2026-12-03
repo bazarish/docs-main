@@ -85,9 +85,9 @@ with a new key, info hash and destination.
 - A seeder holds the ciphertext for as long as its quota and the user's timer allow
   (`Seeder.md`).
 
-## Video and music
+## Video
 
-A `video` or `music` message carries the same `file` body as a `file` message
+A `video` message carries the same `file` body as a `file` message
 (`Messages.md`). The client plays it itself and asks for no place to save it:
 
 - Small ones travel inside the message, as a file does.
@@ -98,9 +98,16 @@ A `video` or `music` message carries the same `file` body as a `file` message
   comes.
 - A video in an ISO base media file (MP4, MOV) is sent with its `moov` box before
   `mdat`, so playing can start before the end has arrived. The frames are not
-  re-encoded. Music goes as it is.
+  re-encoded.
 - A stored file goes when its message goes. The media store counts in the size of the
   account's database.
+
+## Files that play
+
+A `file` whose name ends in a sound or video extension the client plays is still a
+file: saved where the user chooses, seeded as any file. The receiver fetches it with
+the pieces in order from the first, so it plays while it comes. A video whose index
+comes last does not play until the whole file is in.
 
 ## Plain torrents
 
