@@ -32,7 +32,8 @@ torrent to every seeder that serves it (`service` `active`):
 The client shows `seed` in the seeder's chat as an outgoing file bubble marked
 "sent automatically", with the original name and size that it knows itself.
 
-The seeder takes a file into the account's quota. When the quota is full, it deletes
+The seeder takes a file into the account's quota, its data and its `.torrent` both
+counted. When the quota is full, it deletes
 the account's oldest files, in the order it took them, until the new one fits. A
 file larger than the whole quota is refused. It fetches the data from `peers` and
 seeds it from the account's own seeding destination, whose b32 is `host` in its
