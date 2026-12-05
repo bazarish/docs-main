@@ -65,10 +65,11 @@ linked by address. A received file passed on to another chat is the same torrent
 with the same key: its message names only the destination of the device passing it,
 and everyone who holds it seeds one swarm.
 
-The receiver of an encrypted single file keeps it in the account's media store as
-the torrent's ciphertext; it is written out as plaintext only where the user saves
-it. A folder, and a plain torrent, is saved where the user chooses before it is
-fetched.
+The receiver of an encrypted single file keeps it in the account's file store as
+the torrent's ciphertext, encrypted again under the account's own key
+(`ThreatModel.md`, A device in other hands); it is written out as plaintext only
+where the user saves it. A folder, and a plain torrent, is saved where the user
+chooses before it is fetched.
 
 ## Seeding
 
@@ -100,15 +101,16 @@ A `video` message carries the same `file` body as a `file` message
 (`Messages.md`). The client plays it itself and asks for no place to save it:
 
 - Small ones travel inside the message, as a file does.
-- A larger one is an encrypted torrent kept in the account's media store, a folder
-  beside the account's database, as the torrent's ciphertext under a name derived from
-  the message's `id`. The key stays in the message. The client decrypts as it reads.
+- A larger one is an encrypted torrent kept in the account's file store, beside the
+  account's database, as the torrent's ciphertext under the account's own key and a
+  name keyed from the message's `id`. The key stays in the message. The client
+  decrypts as it reads.
 - The receiver fetches it with the pieces in order from the first, and plays while it
   comes.
 - A video in an ISO base media file (MP4, MOV) is sent with its `moov` box before
   `mdat`, so playing can start before the end has arrived. The frames are not
   re-encoded.
-- A stored file goes when its message goes. The media store counts in the size of the
+- A stored file goes when its message goes. The file store counts in the size of the
   account's database.
 
 ## Files that play

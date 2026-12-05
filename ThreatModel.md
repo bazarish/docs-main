@@ -60,6 +60,21 @@ erasure are erased before any bundle is made, and an import drops any it finds.
 A backup written earlier holds the keys that were kept when it was written, so
 whoever takes it with its password opens what those keys open.
 
+The files a client keeps beside the account database - a file kept in the app as
+its torrent's ciphertext, and the notes on a file that plays while it comes - are in
+the account's file store. Every byte and every name there goes through AES-256-CTR
+under `HMAC-SHA256(secret, "bz-filestorage")`, where the secret is a random value in
+the account database, each file under a stream of its own that starts at
+`HMAC(key, "iv" || its name)`, a note rewritten whole with a fresh nonce added
+after the name; a file whose name is never read back is named
+`HMAC(key, "name" || the message id)`. A torrent's metainfo, magnet link and record
+of the pieces in are kept in the account database. A disk taken from a device whose
+database is under a passphrase therefore shows neither which message a stored file
+belongs to nor which torrent it holds, to anyone who knows the message id or holds
+the torrent's public ciphertext. Without a passphrase the secret opens with the
+database. A file saved to a place the user chose, a folder or plain torrent fetched
+into one, and the part of it still coming are plain files there.
+
 The history already on a device is not under any of these keys: the transcript is
 kept decrypted inside the account database, which only its passphrase protects.
 A deleted message, and the old text of an edited one, is overwritten in the
