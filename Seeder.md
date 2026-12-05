@@ -16,8 +16,9 @@ The seeder's operator decides whom it serves. An account is in one of three stat
 | `active` | Files are taken and seeded. |
 | `suspended` | Files are refused; the files already held stay and are not seeded. |
 
-The operator sets a quota per account. An account may also be removed, with every
-file it has at the seeder.
+The operator sets two limits per account: a quota in bytes and a file limit, the
+most files the account may hold. An account may also be removed, with every file it
+has at the seeder.
 
 ## Sending a file to the seeder
 
@@ -33,12 +34,15 @@ The client shows `seed` in the seeder's chat as an outgoing file bubble marked
 "sent automatically", with the original name and size that it knows itself.
 
 The seeder takes a file into the account's quota, its data and its `.torrent` both
-counted. When the quota is full, it deletes
-the account's oldest files, in the order it took them, until the new one fits. A
-file larger than the whole quota is refused. It fetches the data from `peers` and
-seeds it from the account's own seeding destination, whose b32 is `host` in its
-state. While the data has no peer, it asks again every 30 seconds and sends the
-account `file.seed` at most every 10 minutes.
+counted, and into its file limit. When either limit is reached, it deletes the
+account's least wanted files until the new one fits under both. A file is wanted when
+the seeder takes it, when the account sends `seed` for it again, and when the seeder
+uploads any of its data to a peer; the least wanted file is the one wanted longest
+ago. A lower limit set by the operator deletes the same way. A file larger than the
+whole quota is refused, and so is every file while the file limit is 0. It fetches
+the data from `peers` and seeds it from the account's own seeding destination, whose
+b32 is `host` in its state. While the data has no peer, it asks again every 30
+seconds and sends the account `file.seed` at most every 10 minutes.
 
 ## Stopping
 
@@ -68,9 +72,9 @@ state changed since the last `seeder.state`, at most 256 of them:
 | `fetching` | Fetching; `percent` of the data is in. |
 | `seeding` | Whole and seeded; `peers` are connected now. |
 | `paused` | Held and not seeded while the service is suspended. |
-| `too-large` | Refused: larger than the whole quota. |
+| `too-large` | Refused: larger than the whole quota, or the file limit is 0. |
 | `refused` | Refused: the service is not `active`. |
-| `evicted` | Deleted to fit a newer file. |
+| `evicted` | Deleted to fit a newer file or a lower limit. |
 
 The client answers each `seeder.state` with `seeder.ack` (`ref` = its `id`). The
 seeder sends its next state only after something comes from the account - the ack
