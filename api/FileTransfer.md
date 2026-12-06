@@ -23,7 +23,8 @@ Nothing is stored on the messaging server.
 "file": {
   "name": ..., "size": <plaintext bytes>, "sha256": <plaintext digest>, "mime": ...,
   "torrent": { "infohash": <hex>, "key": <hex>, "peers": [<b32>, ...], "dht": {"host", "port"} },
-  "files": [ {"path", "size"}, ... ]
+  "files": [ {"path", "size"}, ... ],
+  "poster": <JPEG bytes>
 }
 ```
 
@@ -36,6 +37,10 @@ Nothing is stored on the messaging server.
   found (`Groups.md`). A file in a one-to-one chat has none.
 - `files` - a folder's files in order, each path `/`-separated UTF-8. A single file
   has none; a folder's `mime` is `inode/directory`.
+- `poster` - a frame of a video sent as a torrent, a JPEG of at most
+  `kMaxPosterBytes` (32 KiB). It counts against the room beside a caption. A
+  forwarded or re-shared file keeps it. The receiver drops a larger one and keeps the
+  message.
 
 `sha256` is over the plaintext, the files' bytes one after another for a folder. A
 plain torrent taken from elsewhere carries no `sha256`; its pieces are its only
