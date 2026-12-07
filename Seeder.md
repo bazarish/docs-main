@@ -30,8 +30,8 @@ torrent to every seeder that serves it (`service` `active`):
 - each seeder gets `seed`, `{"seed": {"torrent": <base64 .torrent>, "peers": [<b32>]}}`
   - the torrent's metainfo and where its data is. No key and no name.
 
-The client shows `seed` in the seeder's chat as an outgoing file bubble marked
-"sent automatically", with the original name and size that it knows itself.
+A torrent whose `.torrent` is larger than `kMaxMediaBytes` is not handed to a
+seeder.
 
 The seeder takes a file into the account's quota, its data and its `.torrent` both
 counted, and into its file limit. When either limit is reached, it deletes the
@@ -41,7 +41,8 @@ uploads any of its data to a peer; the least wanted file is the one wanted longe
 ago. A lower limit set by the operator deletes the same way. A file larger than the
 whole quota is refused, and so is every file while the file limit is 0. It fetches
 the data from `peers` and seeds it from the account's own seeding destination, whose
-b32 is `host` in its state. While the data has no peer, it asks again every 30
+b32 is `host` in its state. That destination announces on no DHT and no tracker;
+peers find it only in `peers`. While the data has no peer, it asks again every 30
 seconds and sends the account `file.seed` at most every 10 minutes.
 
 ## Stopping
@@ -78,9 +79,7 @@ state changed since the last `seeder.state`, at most 256 of them:
 
 The client answers each `seeder.state` with `seeder.ack` (`ref` = its `id`). The
 seeder sends its next state only after something comes from the account - the ack
-or any other message - so an offline account finds at most one waiting. A client
-shows a notice when `service` changes, and in the chat header the service and
-`used` / `quota`.
+or any other message - so an offline account finds at most one waiting.
 
 ## Messages
 

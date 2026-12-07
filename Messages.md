@@ -24,9 +24,8 @@ final. Such a message is reported as broken. The bytes are held in the account d
 and are exported by an explicit save action.
 
 A `file` of at most `kMaxMediaBytes` travels like a picture, its bytes in `data`
-inside the message; a larger one keeps the announcement: the metadata travels in
-the message, the bytes travel client to client on demand, and the size has no
-limit other than the time the transfer takes.
+inside the message; a larger one is sent as a torrent: the message names it and
+the bytes go between clients over I2P (`api/FileTransfer.md`).
 
 The message that names a torrent is a small message like any other: the
 progress bar belongs to the transfer that follows it, not to the message.
@@ -400,9 +399,8 @@ client can set the field on anything it sends. Recipients render it as a
 was passed on rather than typed here.
 
 What travels is what the forwarding device holds: text always; a voice message and
-a picture, which travel inside the message; a file only while its bytes are on that
-device, and a received file passed on becomes a torrent of its own
-(`api/FileTransfer.md`).
+a picture, which travel inside the message; a file sent as a torrent goes as the
+same torrent with the same key, fetched or not (`api/FileTransfer.md`).
 
 Two further fields are additive and may be carried by any content message:
 

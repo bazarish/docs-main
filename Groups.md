@@ -69,7 +69,7 @@ Every `content` envelope a group host sends carries one additive block:
 
 ## Relayed posts
 
-A post is an ordinary `text`, `image`, `audio` or `file` message from the host with two
+A post is an ordinary `text`, `image`, `audio`, `file` or `video` message from the host with two
 additive fields:
 
 ```
@@ -109,7 +109,8 @@ A file too large for a message is posted as a torrent. The host keeps a torrent
 DHT node at a b32 of its own, kept across restarts. It relays the post with the
 torrent's `peers` empty and `dht: {"host", "port"}` naming that node, and tells
 the node that the author's seeding addresses hold the torrent. Members find the
-author and each other only at that node. A member's client that has no peers
+author and each other at that node, besides the public DHT and trackers every
+torrent is announced on. A member's client that has no peers
 for such a file sends the host `file.seed` with `infohash`; the host tells the
 node again and passes the ask to the author at most once in ten minutes per
 file, without naming who asked. The host holds no copy of the file.

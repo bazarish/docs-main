@@ -216,6 +216,16 @@ The registry cannot point a name at an identity that did not sign for it. A name
 with a word resolves only with that word. The registry is not on the delivery
 path: a contact added once is reached without it.
 
+## A torrent swarm
+
+An encrypted torrent is announced on the public DHT and the public I2P trackers
+(`api/FileTransfer.md`). Anyone there sees its info hash, its Padme length, its
+sealed name and the b32 of every destination that seeds or fetches it, and can fetch
+its ciphertext. The key travels only in the message. A seeder knows the accounts it
+serves and, per account, the info hash and length of each torrent and when it came;
+it holds neither key nor name (`Seeder.md`). A group host's DHT node knows which
+destinations hold which torrent posted in that group.
+
 ## A group host
 
 The host of a group knows every member's fingerprint and name and every post with
