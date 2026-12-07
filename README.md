@@ -92,3 +92,7 @@ the caller signs the request with its identity and the service authorises that
 fingerprint - so there is no shared operator secret. Panel sign-in is
 sign-in-with-key, verified locally against the configured admin identity with no
 backend online (`api/AdminPanel.md`).
+
+## License
+
+CC BY 4.0, see `LICENSE`.
