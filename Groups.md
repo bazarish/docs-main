@@ -44,13 +44,14 @@ Every `content` envelope a group host sends carries one additive block:
            "members": <int>,          // member count, a snapshot
            "write":   <bool>,         // this recipient may post
            "admin":   <bool>,         // this recipient is an admin
-           "at":      <unix ms> }     // when the host computed this block
+           "at":      <unix ms>,      // when the host computed this block
+           "timer":   <int> }         // the group's auto-delete timer, seconds
 ```
 
 - It rides on **every** envelope: posts, edits, deletes, reaction counts, the
   host's own prompts and `contact.accept`. So the first message a member ever
   receives from the host already tells their client it is a group.
-- All five fields are required. A block missing one is rejected with the
+- All six fields are required. A block missing one is rejected with the
   envelope, as any malformed envelope is.
 - `members` is the count of members. In a `group`, whose member list every
   member sees, it is current. In a `channel` it is a snapshot the host refreshes
@@ -60,6 +61,10 @@ Every `content` envelope a group host sends carries one additive block:
   member is choosing a name, true for one who left or was excluded (writing is
   how they join again), true for every member of a `group` and for an admin of
   a `channel`, and false while a request to join awaits an admin.
+- `timer` is one of the `chat.timer` values (`Messages.md`, *Auto-delete
+  timer*); a block with any other value is rejected. A client whose kept timer
+  differs takes the new one and leaves the same notice as for `chat.timer`. The
+  host sends `group.state` to every member when the timer changes.
 - The client keeps the newest block per contact (by `at`). A message from that
   contact with no block and a `sentAt` newer than the kept `at` drops the group
   state: the account is no longer a group host.
@@ -128,6 +133,16 @@ file, without naming who asked. The host holds no copy of the file.
 - Nobody edits another member's post.
 - Clearing a group chat clears it on the member's own devices only. A client
   sends no `chat.clear` to a group host, and a host ignores one.
+
+## Pinned posts
+
+- An admin pins or unpins a post with `pin` to the host (`Messages.md`, *Pinned
+  messages*). The host ignores a `pin` from anyone else.
+- The host passes the `pin` to every member, with `ref` and `pinned` only. A post's
+  id is unique in the group, so a client finds the post among the messages it
+  sent and those it received.
+- A member who receives a pinned post later, as history or on its way, receives
+  its `pin` after it. Deleting a post unpins it.
 
 ## Reactions
 

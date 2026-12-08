@@ -353,6 +353,7 @@ address of its own adds nothing.
 | `audio` | content | A voice note, carried inline like `image`. Its body block is named `audio` and holds `durationMs`, `size` and the Opus bytes in `data`; the receiver draws the waveform from the audio. |
 | `receipt` | content | `ref` (the read message's `id`). A **read** receipt - the recipient's client sends it only on a genuine read (the chat is open, the app window focused, and the message scrolled into the visible area), confirming the "green" delivery state below. `ref` is the newest read incoming id, so it acknowledges that message and every earlier one **the sender got as far as the recipient's server** (a read high-water); one that never arrived is not carried up by it. While a device is taking in the backlog it found on coming online, it sends no receipt and no `device.read`; once the backlog is in, it sends at most one receipt per conversation, and only for a read newer than what the account's other devices reported (`device.read`), since those devices have answered for theirs. Optional/toggleable. **Never sent about a contact request**: reading a request is not answering it, and a requester who learns that a stranger's client is running and has opened their message has been told something they never agreed to be told. Until the request is accepted, the requester's own plate stops at *delivered*. |
 | `reaction` | content | A reaction to a message: `ref` (the target message's `id`), `text` (**at most 4 characters and 20 bytes** - enough for an emoji with a modifier or a joined pair; **empty removes** the reactor's reaction). Both limits are checked when sending and again on receipt, where an oversized one is dropped. One reaction per user per message - a new one overwrites the old at every recipient. A single sealed delivery to the peer. Clients render it as a chip on the target message. See *Reactions*. |
+| `pin` | content | Pins or unpins a message in the conversation: `ref` (the message's `id`), `pinned` (bool), `incoming` (optional, true when `ref` names a message the sender received). See *Pinned messages*. |
 | `bot.command` | content | A command invocation aimed at a bot: `command` (name, no leading slash), `args` (raw argument string). See *Bots & interactive messages*. |
 | `bot.callback` | content | An inline-keyboard button press: `data` (the button's payload), `ref` (the `id` of the keyboard message). See *Bots & interactive messages*. |
 | `bot.menu` | content | The commands a bot offers a contact: `menuId` (a random unsigned 32-bit integer) and `items` of `{ title, command }`. A client names the menu it holds in the `menuId` of what it sends back. A silent service message. See `Bots.md`. |
@@ -521,6 +522,16 @@ recipients store them keyed by `(conversation, target, reactor)` and render them
 on the target message, never as a separate entry in the conversation. A reaction is a single
 sealed delivery to the peer.
 
+### Pinned messages
+
+Both sides of a one-to-one conversation pin and unpin any of its messages with
+`pin`; several messages may be pinned at once. A pin is state, like a reaction: the
+recipient marks the message and shows nothing in the conversation. `incoming`
+says whose message `ref` names, as in `delete`: true for one the sender received,
+which is the recipient's own. A `pin` naming a message the recipient does not hold
+is ignored. In a group only admins pin, and the host passes the pin on
+(`Groups.md`, *Pinned posts*).
+
 ### Clearing a conversation
 
 A user may clear a one-to-one conversation in two ways. **Only for me** wipes the
@@ -542,8 +553,10 @@ A message is counted from when it was sent on the sender's devices and from when
 was read on the recipient's, under the timer in force at that moment, so turning the
 timer on does not touch what was already sent or read. Text, pictures, voice messages
 and files expire; service notices do not. A client deletes a message when its time
-comes, and checks for expired messages when a conversation is opened. Group
-conversations carry no timer.
+comes, and checks for expired messages when a conversation is opened. In a group
+the host sets the timer and every block carries it (`Groups.md`, *The `group`
+block*); a member cannot set it, and a client ignores `chat.timer` from a group
+host.
 
 ### Avatars and display names
 
