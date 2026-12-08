@@ -33,6 +33,11 @@ torrent to every seeder that serves it (`service` `active`):
 A torrent whose `.torrent` is larger than `kMaxMediaBytes` is not handed to a
 seeder.
 
+`seed` may carry `until`, a Unix time in milliseconds. Such a file is not evicted
+before `until`, and is deleted at `until`. The seeder takes `until` at most 3 days
+ahead of its own clock. When the files held until a later time leave no room for a
+new one, the new one is refused as `no-room`.
+
 The seeder takes a file into the account's quota, its data and its `.torrent` both
 counted, and into its file limit. When either limit is reached, it deletes the
 account's least wanted files until the new one fits under both. A file is wanted when
@@ -75,7 +80,8 @@ state changed since the last `seeder.state`, at most 256 of them:
 | `paused` | Held and not seeded while the service is suspended. |
 | `too-large` | Refused: larger than the whole quota, or the file limit is 0. |
 | `refused` | Refused: the service is not `active`. |
-| `evicted` | Deleted to fit a newer file or a lower limit. |
+| `evicted` | Deleted to fit a newer file or a lower limit, or at its `until`. |
+| `no-room` | Refused: the files held until a later time fill the quota or the file limit. |
 
 The client answers each `seeder.state` with `seeder.ack` (`ref` = its `id`). The
 seeder sends its next state only after something comes from the account - the ack
@@ -85,7 +91,7 @@ or any other message - so an offline account finds at most one waiting.
 
 | `type` | Direction | Payload |
 |---|---|---|
-| `seed` | account -> seeder | `seed` = `{torrent, peers}` |
+| `seed` | account -> seeder | `seed` = `{torrent, peers, until?}` |
 | `seed.stop` | account -> seeder | `infohash`, or `all: true` |
 | `seeder.state` | seeder -> account | as above |
 | `seeder.ack` | account -> seeder | `ref` |
