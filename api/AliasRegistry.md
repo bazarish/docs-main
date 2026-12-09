@@ -107,8 +107,9 @@ rules       {v, t: "rules",       at, version, fromHeadSeq, prices, constants}
   A key signs tokens from `issueFrom` for `kKeyIssueSeconds` and is accepted
   for `kKeyAcceptSeconds` after that; it is in the log at least
   `kKeyNoticeSeconds` before its `issueFrom`.
-- **`denom-stop`**: a key whose `spent` count passed its `issued` count was
-  forged. From this entry on its tokens are refused; the honest tokens still
+- **`denom-stop`**: the root stops a key it holds to be compromised - for one,
+  when the master has seen more of its tokens spent than it issued. From this
+  entry on its tokens are refused; the honest tokens still
   unspent under it are lost with it.
 - **`rules`**: the prices by length and the rule constants of section 14 as a
   versioned set, in force from head `fromHeadSeq`. A relay that meets a rules
@@ -158,8 +159,7 @@ expires.
 
 ```
 head = frame under "bazarish registry head v1", signed by the master's head key:
-  {v, rules, epoch, seq, time, logSize, logRoot, stateRoot, cellRoot,
-   tokens: [{keyId, issued, spent}]}
+  {v, rules, epoch, seq, time, logSize, logRoot, stateRoot, cellRoot}
 ```
 
 - **The head key** is the master's working key, certified by the root:
@@ -173,8 +173,9 @@ head = frame under "bazarish registry head v1", signed by the master's head key:
   seen is ignored.
 - **Clock bound.** A relay or a client refuses a head whose `time` is more than
   `kClockSkewSeconds` ahead of its own clock.
-- `issued` and `spent` count tokens per key; `spent > issued` proves the key
-  forged (section 4, `denom-stop`).
+- A head carries no token counts: a count that moves with each redeem would
+  show the sum of every deposit. Only the master sees how many tokens of a key
+  were issued and spent.
 
 ## 7. What is checked
 
@@ -465,7 +466,7 @@ two ops are told by the master: the second op is refused for a spent serial.
 
 | Party | Sees | Does not see |
 |---|---|---|
-| Anyone with the log | slots, lengths, terms, transfers, owner keys, token counts per head | descriptors; names longer than a scan of the log can reach |
+| Anyone with the log | slots, lengths, terms, transfers, owner keys | descriptors; names longer than a scan of the log can reach |
 | Who knows a name | its descriptor, its history of owner keys | other names of the same owner |
 | Built-in relay | the above, which slots and cells are read | names it cannot scan for |
 | Master | the above, deposits and their amounts, the timing of ops, which first deposit made which cell | which deposit paid for which slot, which slots are one account's |
