@@ -292,6 +292,7 @@ nothing.
 |---|---|---|
 | `deposit.open` | `{opId, claim: SHA-256(claimSecret), nonce}` | `{depositId, address}` signed |
 | `deposit.state` | `{depositId, claimSecret}` | `{credits: [receipt], redeemedMicroUsd}` |
+| `deposit.quote` | `{depositId, claimSecret}` | `{rate, from, until}` |
 | `deposit.redeem` | `{opId, depositId, claimSecret, blinded: [{keyId, msg}], cell?}` | `[blindSig]` |
 | `token.exchange` | `{opId, tokens, blinded}` | `[blindSig]` |
 | `slot.buy` | `{opId, L, slot, ownerKey, years, tokens}` | receipt |
@@ -319,8 +320,16 @@ nothing.
 - **Prices**: the price of `L` in force, per year. It is frozen in the slot's
   `term` at `grant` and reset to the price in force at `transfer`; a renewal
   pays the `term` price, whoever brings the tokens.
-- **Deposit credit**: XMR at the subaddress of `depositId`. The rate is fixed
-  when a transfer is first seen; credit after `kCreditConfirmations`. A credit
+- **Quote**: `deposit.quote` fixes the master's current XMR rate (micro-USD per
+  XMR) for the deposit from now until `until = from + kQuoteSeconds`
+  (3600 s). Quotes are kept; a newer one takes over from its `from`. The client
+  pays `ceil(((wanted + fee) * 10^6 - leftover) * 10^12 / rate)` piconero, where
+  `leftover` is credited minus redeemed micro-USD, and gets exactly `wanted`
+  whole dollars.
+- **Deposit credit**: XMR at the subaddress of `depositId`. When a transfer is
+  first seen, its rate is that of the latest quote whose window holds the
+  transfer's wallet timestamp (taken no later than now), or else the rate of
+  that moment; credit after `kCreditConfirmations`. A credit
   is keyed by `(depositId, txid)` (one subaddress per deposit, and the wallet
   reports one incoming sum per transaction and subaddress) and the set of credited keys is never
   pruned. A credit receipt is signed:
