@@ -39,6 +39,8 @@ component implements.
   - [AdminPanel](api/AdminPanel.md) - server status + management web panel (sign-in-with-key)
   - [FederatedResolve](api/FederatedResolve.md) - descriptor + card fetch, and the
     `alias -> descriptor` contract a client is held to
+  - [AliasRegistry](api/AliasRegistry.md) - the alias registry: log, slots, blind
+    tokens, wallet, relays
 
 ## Components
 
@@ -50,7 +52,8 @@ One repository per component, developed side by side:
 | Server components: messaging server, server service, HTTP facade, admin panel, optional gateway (runs the I2P router for a client that does not run its own) | [bazarish-server](https://github.com/bazarish/bazarish-server) |
 | Client (core, Qt6 GUI) | [client-qt](https://github.com/bazarish/client-qt) |
 | Client daemon (the same core behind a REST API and a web UI, for bots) | [bazarish-bot](https://github.com/bazarish/bazarish-bot) |
-| Alias registry (signed resolve + portal; the one paid component; closed, and documented in its own repository) | [alias-resolver](https://github.com/bazarish/alias-resolver) |
+| Alias registry master (the one writer and the one paid component; closed) | [alias-resolver](https://github.com/bazarish/alias-resolver) |
+| Alias registry relay (a public mirror that checks the log and serves reads) | alias-relay |
 | Specification | this repository |
 
 This repository specifies the protocol: the wire formats, what each party may
@@ -75,14 +78,13 @@ algorithms.
 ## Implementation
 
 The protocol is implemented across all components: E2EE first contact, destination-routed
-federation, the central alias resolver (claim -> resolve -> card fetch ->
-conversation), direct client-to-client file transfer, bots and interactive
+federation, the alias registry (purchase with blind tokens -> owner-signed
+record -> card fetch -> conversation), direct client-to-client file transfer, bots and interactive
 messages, message editing and read receipts, multiple accounts, at-rest
 encryption of all local state, and client-to-client audio calls (Opus over I2P
 RAW datagrams to b33 destinations, per-call AES-256-GCM, minimal-length media
 tunnels; the embedded `libi2pd_bazarish` carries the
-datagram-to-b33 routing in-process). The shipped client is built with the production resolver's coordinate
-(`defaultResolverCoordinate`), and the desktop client reads invite and
+datagram-to-b33 routing in-process). The shipped client is built with the alias registry's root and addresses, and the desktop client reads invite and
 device-pairing QR codes from a camera.
 
 The `admin-panel` provides one web interface to monitor and manage one server:

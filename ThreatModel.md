@@ -208,11 +208,16 @@ own user only (`Contacts.md`).
 
 ## The alias registry
 
-The registry binds names to fingerprints. It sees the name of each lookup, asked
-from a one-time destination of the asker (`api/FederatedResolve.md`). Owners pay
-it, so it holds a payment record for each owner.
+The registry binds names to owner keys, and an owner key points its name at a
+descriptor in a sealed record (`api/AliasRegistry.md`). Anyone with the log sees
+slots, terms, transfers and owner keys, and learns a name only by guessing it; a
+relay also sees which slots and cells are read, from one-time destinations. The
+master sees deposits and their amounts and the timing of every op. Names are
+paid for with blind tokens, so the master cannot tell which deposit paid for
+which name, nor which names are one account's; what is left to it is the timing
+of ops.
 
-The registry cannot point a name at an identity that did not sign for it. A name
+The registry cannot point a name at a descriptor its owner did not sign. A name
 with a word resolves only with that word. The registry is not on the delivery
 path: a contact added once is reached without it.
 
