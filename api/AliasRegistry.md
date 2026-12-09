@@ -365,7 +365,7 @@ cellSeed  = HKDF-SHA256(nameSeed, info = "bazarish registry cell seal v1")
                32 + 12 bytes, salt 32 random bytes per write
 cell      = {cellKey, seq, writtenAt, salt,
              ct = AES-256-GCM(key, nonce, aad = cellId || seq,
-                              pad(CBOR {names, tokens, deposits, journal})),
+                              pad(CBOR {names, tokens, deposits, journal, cellWrittenAt})),
              sig = cellKey frame over {cellId, seq, salt, ct} under "bazarish registry cell v1"}
 ```
 
@@ -382,8 +382,20 @@ cell      = {cellKey, seq, writtenAt, salt,
 - **Size**: `kCellBytes`, every write. An op whose result would not fit is
   refused by the client before it is made; the client consolidates tokens by
   exchange before it gets there.
-- **When the client writes**: within `kCellWriteDelayMaxSeconds` after a change,
-  at a random moment, and at least once per `kCellKeepaliveSeconds` without one.
+- **When the client writes**: at once after an op made by hand (opening a
+  deposit, redeeming, buying, renewing, binding, accepting a transfer); within
+  `kCellWriteDelayMaxSeconds` after a change made in the background, at a random
+  moment; and at least once per `kCellKeepaliveSeconds` without one.
+  `cellWrittenAt` inside the sealed state is the writer's clock at that write.
+- **Other primary devices** learn of a write from a self message
+  `device.cell {writtenAt}`, sent after every write. The receiver waits a random
+  2 to 5 minutes, then reads the cell from a relay picked at random and merges it
+  only if its `cellWrittenAt` is not before `writtenAt`. An older cell sends it
+  to the next relay in turn, for two full rounds over the built-in relays; then
+  it stops. A second message before the read only moves `writtenAt` to the
+  newer one. A client showing the wallet reads the cell at once the same way and
+  drops the waiting read. A relay without the cell ends a read that awaits no
+  write.
 - **Deleted after `kCellIdleSeconds` without a write**, by the master and every
   relay. By then nothing in it is worth anything: its tokens were issued before
   its last write and are past `acceptUntil`, and its names were paid at most
