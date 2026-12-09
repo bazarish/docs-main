@@ -77,9 +77,10 @@ the silent `presence.schedule` message (`Messages.md`):
   changes, and spreads the sends over `scheduleSpread`.
 - A receiver drops a schedule that comes from anyone but a `user` contact who
   is not blocked, that skips or repeats a day, that names more than `horizon`
-  days or none, that starts before yesterday, or whose host is not a b33 or
-  whose reader key is not 32 bytes. It replaces the schedule it holds with one
-  that starts no earlier, and forgets the days that are past.
+  days or none, or whose host is not a b33 or whose reader key is not 32
+  bytes. It replaces the schedule it holds with one that starts no earlier,
+  and forgets the days that are past, so a schedule that waited in the
+  mailbox still gives the days it has left.
 - Schedules travel between the account's own devices with the address book
   (`DeviceSync.md`).
 - Only public halves leave the account's devices; the seed never does.
