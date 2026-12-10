@@ -385,7 +385,7 @@ cellSeed  = HKDF-SHA256(nameSeed, info = "bazarish registry cell seal v1")
                32 + 12 bytes, salt 32 random bytes per write
 cell      = {key: cellKey, seq, writtenAt, salt,
              ct = AES-256-GCM(key, nonce, aad = cellId || seq,
-                              pad(CBOR {names, tokens, deposits, removedDeposits, gifts, journal,
+                              pad(CBOR {names, tokens, deposits, gifts, journal, removed,
                                         cellWrittenAt})),
              sig = cellKey frame over {cellId, seq, salt, ct} under "bazarish registry cell v1"}
 ```
@@ -434,15 +434,31 @@ and repeats no payment.
 `deposit.open` is still unanswered included; `deposit.open` is not sent past
 that, so deposits alone cannot fill the cell. The master cannot hold a wallet to
 it, for it does not know which deposits are one account's. A deposit whose
-credited and redeemed sums are equal can be deleted: its record, claim secret
-included, leaves the wallet, and `removedDeposits` gets `{depositId, removedAt}`.
-Merging a cell drops every deposit named there. An entry older than
-`kRemovalNoticeSeconds` is left out at the next cell write; a device that reads
-no cell for that long can bring the deposit back, with its secret, and it is
-deleted again by hand. The master keeps the address and credits it; once
-deleted, those credits are not seen.
+credited and redeemed sums are equal can be deleted, claim secret included
+(see "Nothing past is kept" below). The master keeps the address and credits
+it; once deleted, those credits are not seen.
 
-**A token's state** is `held`, `pending(opId)`, `spent` or `given`. Only a
+**Nothing past is kept.** The wallet and its cell hold only what is current. An
+item leaves its list as soon as it is over, and `removed` gets a notice
+`{list, key, at}` naming it:
+
+| List | Key | Leaves when |
+|---|---|---|
+| `tokens` | `prepared` | the token is `spent` |
+| `journal` | `opId` | the entry is closed |
+| `gifts` | `giftId` | none of its tokens is `given` |
+| `deposits` | `depositId` | deleted by hand |
+| `names` | `name` | the name is seen held by another key or free |
+
+Merging a cell drops every item a notice names; a name also carries `at`, the
+moment the wallet last took it, and a notice drops it only if the notice is not
+older, so a name taken back stays. A notice older than `kRemovalNoticeSeconds`
+is left out at the next cell write. A device that reads no cell for that long
+can bring an item back: a spent token is refused as spent at its next use, a
+name is seen gone again, a deposit is deleted again by hand.
+
+**A token's state** is `held`, `pending(opId)`, `spent` or `given`; a `spent`
+token leaves the wallet. Only a
 `held` token is chosen for an op.
 
 **Every op is a journal entry first.** Before anything is sent, one transaction
@@ -476,7 +492,7 @@ the cell with the `seq` it read; on `CELL_SEQ` it merges and writes again. The
 merge takes the union of tokens and journal entries by serial and `opId`, each
 token at the highest of its states on either side (`held < pending < spent`,
 `given` ranks with `spent`),
-and never drops a token one side holds. Two devices that chose one token for
+and drops only what a notice in `removed` names. Two devices that chose one token for
 two ops are told by the master: the second op is refused for a spent serial.
 
 **Handing tokens over.** A wallet hands a sum to anyone as a code: the
@@ -500,7 +516,7 @@ gave them.
 The giver's balance drops when the code is made. The wallet keeps a record of
 each code, `{giftId, at, until, tokens}`, with `until` the earliest `acceptUntil`
 of its keys, and lists it while any of its tokens is `given`; the record travels
-in the cell, and records whose tokens are all past `given` are dropped. The
+in the cell until none of its tokens is `given`. The
 giver can show the code again or take it back: taking back is the same exchange
 as taking, so it returns whatever the taker has not spent, and an empty result
 means the code was used. A `given` token is never moved to a newer key, for that
