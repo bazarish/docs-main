@@ -12,7 +12,12 @@ and of its word, and the descriptor a name points at, are in
 
 - **Master**: the only writer. Orders operations, signs heads, issues and
   redeems tokens, keeps account cells. Private repository. Two nodes with
-  synchronous replication (section 8.1).
+  synchronous replication (section 8.1). Publishes two I2P addresses, both
+  b33: the public address, an offline destination whose key the operator
+  keeps and delegates to the master, built into the client and the relay as
+  the master's address, where reads go among the relays and writes go alone;
+  and a sync address of its own, the same read API on a separate circuit for
+  the agreed relays. Both move with the role.
 - **Relay**: a full mirror that checks every entry, leaf and cell, serves reads
   and signs what it has seen. Public repository, deb packages. The relays a
   client reads from are built into the client: trusted community nodes. Holds
