@@ -269,12 +269,16 @@ Every write travels sealed, for a gateway is the client's own router and reads
 whatever the application does not seal:
 
 ```
-POST /api/sealed   hybrid_seal(channel key, pad({op, body, replyKey}))
+POST /api/sealed   hybrid_seal(channel key, kid, pad({op, body, replyKey}))
                    -> 200, hybrid_seal(replyKey, pad(answer))
 ```
 
 - **The channel key** is the `channel` of the head key's certificate
   (section 6), so a client checks it against the root like the head itself.
+- **`kid`** is the first 16 bytes of `keyDigest(channel SPKI)`, carried in the
+  seal's frame. The master opens a request with the channel key it names, so a
+  request sealed to the channel of a certificate that still runs opens after the
+  master certified a new one.
 - **A request** is CBOR `{op, body, replyKey}`; `replyKey` is the public half of
   a hybrid sealing key the client makes for this one request.
 - **The answer** is CBOR `{v, ok}` or `{v, error, message, detail?}`; `error` is
