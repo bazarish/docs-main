@@ -7,8 +7,8 @@ registers anyone. Proving the key is the whole registration, whether it is prove
 in the portal or by a client calling `POST /v1/account/registration`.
 
 A messaging account comes with a storage quota and its own I2P destination. The
-alias service is a separate deployment with its own portal and payment layer
-(`FederatedResolve.md`).
+alias registry is a separate deployment with no portal: the client pays its
+master in Monero and writes to it directly (`AliasRegistry.md`).
 
 ```
             +----------- browser -----------+         +---- Client (holds key) ----+
