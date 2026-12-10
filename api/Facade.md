@@ -195,8 +195,8 @@ Consequences for first contact (`Contacts.md`, `Federation.md`):
   facade. The contact
   request bootstrap carries the sender's own routing (epoch keys + destination +
   serving sealing key), so the reply path is equally facade-free.
-- **By `<alias>`** - resolved at the **central resolver** over its I2P endpoint
-  (`FederatedResolve.md`); again the client's own direct dial, never through its
+- **By `<alias>`** - resolved in the **alias registry** over I2P
+  (`AliasRegistry.md`); again the client's own direct dial, never through its
   server and never through the foreign facade.
 
 Cross-server first contact uses a descriptor or `<alias>`: a fingerprint is

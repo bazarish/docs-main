@@ -10,7 +10,7 @@ verifier checks a login (section 4), what a client must do before it signs
 (section 5) and how it may hand the blob over itself (section 6).
 
 Every verifier in the project speaks this one contract: the server-service portal
-(`ServicePortal.md`), the alias registry and the admin panel
+(`ServicePortal.md`) and the admin panel
 (`AdminPanel.md`). A site outside the project verifies logins with
 [auth-sdk](https://github.com/bazarish/auth-sdk), which implements the verifier
 side in Go, Rust, Python and JavaScript.
@@ -163,7 +163,7 @@ handled like one given in a `sign?c=` link.
 |---|---|---|
 | `name` | The resource as it calls itself, in the words on its own pages | 96 |
 | `place` | **A list** of every address it answers at - URL, b32, host:port - in a stable order, because the tag covers the list. At most 4 | 256 each |
-| `role` | What is being signed into: `Administrator`, `Account owner`, `Alias owner`, `Operator` | 48 |
+| `role` | What is being signed into: `Administrator`, `Account owner` | 48 |
 
 All three are required and non-empty, and `place` holds at least one address.
 Each field is well-formed UTF-8, and none may carry a code point that breaks a
@@ -193,8 +193,6 @@ What each of the project's verifiers puts there:
 | Verifier | name | place | role |
 |---|---|---|---|
 | Server service portal | `portal.name`, else "Bazarish server" | `portal.address`, else all of `portal.links` | `portal.role`, else Account owner |
-| Alias registry, visitor face | `portal.name`, else "Bazarish alias resolver" | `portal.address` (required) | `portal.role`, else Alias owner |
-| Alias registry, operator face | `admin.name`, else "Bazarish alias resolver admin" | `admin.address` (required) | `admin.role`, else Operator |
 | Admin panel | `consumer.name`, else "Bazarish admin panel" | `consumer.place`, else where it listens | `consumer.role`, else Administrator |
 
 `name` and `role` are strings in the configuration file; `address`, `links` and `place` are lists.
@@ -208,8 +206,7 @@ edits them in the panel (the server service's as `loginConsumer` on
 `/v1/account/settings`, the panel's own in its settings), a change takes effect
 on the next challenge, and it is written back to the config file (`portal.*`,
 `consumer.*`). A challenge issued before the change names the old consumer and
-stops verifying; the user loads a fresh one. The alias registry reads its two
-consumers from its config at start.
+stops verifying; the user loads a fresh one.
 
 ## 3. The blob
 

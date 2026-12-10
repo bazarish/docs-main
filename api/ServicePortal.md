@@ -56,8 +56,8 @@ server-core for its destination before it has registered reads that answer as
 The portal's links (`portal.links`) name where users open the portal in a
 browser; they are the place a sign-in challenge names when `portal.address` is
 not set (`SignInWithKey.md`). No client reads them.
-(The global `alias` namespace belongs to the central alias-resolver, whose own
-repository documents it.)
+(The global `alias` namespace belongs to the alias registry,
+`AliasRegistry.md`.)
 
 ## 3. Account model
 

@@ -162,9 +162,8 @@ refused:  {"ok":false,"errorCode":"CARD_UNKNOWN"}\n
 user and for a user with no card, so the refusal says nothing about who else is
 served.
 
-Alias resolution (`alias` -> descriptor) is served by the separate central
-resolver over its own I2P endpoint
-(`FederatedResolve.md`).
+Alias resolution (`alias` -> descriptor) is served by the alias registry
+(`AliasRegistry.md`).
 
 ## Facade locality
 
@@ -197,12 +196,12 @@ summary:
   verifies the card against the fingerprint; the serving sealing key arrives in
   the card. `fp` anchors integrity; nothing in between learns the fingerprint or
   the result, the I2P stream being encrypted to the destination.
-- An **alias** resolves to a descriptor at the central resolver
-  (`FederatedResolve.md`), which returns a signed self-verifying record over its I2P
-  endpoint; the client then runs the card fetch above.
+- An **alias** resolves to a descriptor in the alias registry
+  (`AliasRegistry.md`): the client reads a proven, owner-signed record from the
+  registry's relays and master over I2P, then runs the card fetch above.
 
-The client is built with the production resolver's coordinate
-(`defaultResolverCoordinate`).
+The client is built with the registry's root, its master's address and its
+relays' addresses.
 
 ## Authentication
 

@@ -198,10 +198,10 @@ it was handed and the dest<->mailbox mapping.
   sender's routing (dest + serving sealing key + epoch keys), and its first
   letter the sending device's certificate, so the peer replies by federating to
   the sender's dest.
-- **addByAlias / alias resolve** - the central resolver answers with a
-  descriptor (`FederatedResolve.md`), and the client then fetches the contact
-  card as for an invite. The lookup is not sealed; the client dials the
-  resolver itself from a transient destination.
+- **addByAlias / alias resolve** - the alias registry's record yields a
+  descriptor (`AliasRegistry.md`), and the client then fetches the contact
+  card as for an invite. The client reads the registry itself from a
+  transient destination.
 - **Local contact state** - `contact.dest` + `contact.servingSealingKey`.
 
 ## Federation

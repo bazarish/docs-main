@@ -7,10 +7,10 @@
 
 ## User identity
 
-- An account **is** a hybrid keypair set, its **root**. The canonical UID is the root fingerprint covering both public keys. The root signs only what speaks for the whole account: device certificates and the contact card (below), alias certificates and the requests that change an alias (`api/FederatedResolve.md`), and sign-in with the key (`api/SignInWithKey.md`).
+- An account **is** a hybrid keypair set, its **root**. The canonical UID is the root fingerprint covering both public keys. The root signs only what speaks for the whole account: device certificates and the contact card (below), and sign-in with the key (`api/SignInWithKey.md`).
 - Address / contact forms:
   - `<fingerprint>:<b33>` - the **descriptor**: root fingerprint + the user's own destination, addressed by the blinded b33 of its encrypted LeaseSet2 (written as a `.b32.i2p` host with a 56-character label, where a plain b32 has 52). `fp:b33` is this specification's shorthand; what a client shows, encodes in a QR and accepts is the link `https://bazari.sh/#invite?v=1&fp=...&dest=...&key=...[&name=...]` (`api/FederatedResolve.md`). A fingerprint is an identity, not a route, so it is always paired with a destination.
-  - `<alias>` - an exclusive **alias** on the central resolver (paid; the project's monetization, `api/FederatedResolve.md`). Resolving it yields a descriptor, after which the contact card is fetched and verified.
+  - `<alias>` - an exclusive **alias** in the alias registry (paid; the project's monetization, `api/AliasRegistry.md`). Resolving it yields a descriptor, after which the contact card is fetched and verified.
 - Users have no binding to a server in anything a contact can see. Registration opens an unbounded channel with the server, and the only thing that expires is the delegation of the user's destination - which the network itself enforces. Nothing signed by the user names the server.
 - **Every device has keys of its own**, certified by the root: a signing pair (Ed25519 + ML-DSA-65) and a sealing pair (X25519 + ML-KEM-768). A device signs everything it sends - messages, its requests to the server, its departure - with its own signing pair, and never with the root. Its **device id** is the first 10 characters of the fingerprint of its signing pair (`kDeviceIdLength`), computed as the root fingerprint is; it names the device on the server, on the self-channel and in the device lists (`DeviceSync.md`).
 - A device is **primary** or **secondary**. A primary device holds the root in its account database; a secondary one does not. The role is chosen when the device is added (`DeviceSync.md`) and is written into its certificate. Only a primary device publishes the contact card and delegates the address: the first delegation, every renewal and taking the address offline. A secondary device publishes no card and delegates nothing: it joins a server by registering itself as a device of the account, and a device of an account that has no card yet cannot join.
@@ -32,8 +32,8 @@
   in the user's contact card (below); a contact fetches that card from the
   destination the **descriptor** names, with no key and no server card
   (`api/FederatedResolve.md`). Cross-server
-  alias resolution is served by the separate central resolver
-  (`api/FederatedResolve.md`), which signs its own records.
+  alias resolution is served by the alias registry
+  (`api/AliasRegistry.md`), whose log the registry's root certifies.
 - **Delivery sealing is per-destination.** Each user's own serving destination
   has
   its **own serving sealing key**; the delivery envelope's admission header
@@ -263,20 +263,21 @@ the sender's client (standard send semantics), to be retried - messages are
 delayed, not lost. S1 need not be reachable for any of this: a move works the
 same when S1 is gone.
 
-### Alias certificate
+### Alias owner keys
 
-- The account's root signs the desired nickname: `{ v, t: "alias-certificate", alias, user: <fingerprint>, issuedAt }`; the central resolver registers the mapping alias -> UID (`api/FederatedResolve.md`).
-- The certificate carries no term: an alias is rented, and the resolver keeps its term beside the claim.
+- An alias is held by an owner key derived from the account's root for that name
+  and term (`api/AliasRegistry.md`, Owner keys). The root itself signs nothing in
+  the registry, so two names of one account cannot be linked by their keys.
 
 ### First-contact trust chain (alias resolution)
 
 Resolving an `alias` returns a **descriptor** (`fingerprint`, serving destination)
-signed by the central resolver (a delegation chain to a
-hardcoded root fingerprint, `api/FederatedResolve.md`). The client then fetches and
+from a record the name's owner key signed, proven against a registry head that a
+key certified by the hardcoded registry root signed (`api/AliasRegistry.md`). The client then fetches and
 verifies the user-signed **contact card** for that fingerprint. Two trust layers:
 
-1. **alias -> fingerprint** is asserted by the resolver - the inherent trust of
-   names; the UI surfaces the resolved fingerprint for out-of-band verification.
+1. **alias -> fingerprint** is asserted by the name's owner, and which owner
+   holds the name is the registry log's to say - the inherent trust of names; the UI surfaces the resolved fingerprint for out-of-band verification.
 2. everything after - the contact card (epoch keys + destination + serving key +
    revocation) - is **signed by the root and verified against the fingerprint**,
    so no intermediary can forge it.
@@ -303,9 +304,9 @@ Trust ladder for adding a contact, strongest first:
 - **By descriptor / fingerprint** (`fp:b33`, a QR or link) - the contact card is
   fetched and verified against the fingerprint, so a server cannot forge, only
   withhold; the fetch is direct, over a transient I2P destination, so the requester's own server cannot even observe the lookup.
-- **By alias** - the central resolver maps the human-readable name to a
+- **By alias** - the alias registry maps the human-readable name to a
   fingerprint. Convenient, but the **alias->fingerprint mapping is trusted**: a
-  hostile resolver could return an attacker's fingerprint, so the UI surfaces the
+  hostile registry could hand the name to an attacker's owner key, so the UI surfaces the
   resolved fingerprint for out-of-band verification. Everything after the mapping
   is verified as above.
 

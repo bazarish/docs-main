@@ -1,0 +1,538 @@
+# Alias registry
+
+How a name reaches a descriptor without the registry learning who holds it. A
+name is bought with tokens the account cannot be traced by, its record is
+sealed under a key derived from the name, and every answer a client takes is
+checked against a log whose heads the root certifies. Relays mirror the log and
+check it; a client reads from them and the master alike. The grammar of a name
+and of its word, and the descriptor a name points at, are in
+`FederatedResolve.md`.
+
+## 1. Roles
+
+- **Master**: the only writer. Orders operations, signs heads, issues and
+  redeems tokens, keeps account cells. Private repository. Two nodes with
+  synchronous replication (section 8.1).
+- **Relay**: a full mirror that checks every entry, leaf and cell, serves reads
+  and signs what it has seen. Public repository, deb packages. The relays a
+  client reads from are built into the client: trusted community nodes. Holds
+  no keys but its own and no money.
+- **Client**: derives everything from the name, reads from the built-in relays
+  and the master, writes to the master through the sealed channel. The wallet,
+  the account cell and every owner's op live on primary devices only
+  (section 11).
+
+**Signatures.** An owner key is `{c: Ed25519 SPKI, q: ML-DSA-65 SPKI}`, its id
+`keyDigest(c || q)`. A signature `{c, q}` is both halves over the same message
+`domain || 0x00 || keyId || body`, where `body` is the deterministic CBOR of the
+signed map and `domain` is the string named for it below. Sealing is
+`hybrid::seal`.
+
+**Encoding.** CBOR, deterministic (RFC 8949 4.2.1), read strictly: a map key
+out of order, a repeated key, an integer or length not in its shortest form, an
+indefinite length, a float or a tag is refused everywhere - by the master, a
+relay and a client alike. One value has one encoding, so one entry has one hash.
+
+**Time** is seconds since the epoch, uint64. A year is `kYearSeconds`.
+
+## 2. From a name to a slot
+
+A name and its word follow the grammar of `FederatedResolve.md`: `a-z0-9`,
+case-folded, `kAliasMinLength` to `kAliasMaxLength`; the word up to
+`kAliasWordMaxLength`.
+
+```
+L       = length of the name, one byte
+s       = Argon2id(pass = name, salt = kNameSalt, kNameArgon2)          32 bytes
+slotId  = SHA-256("bazarish registry slot v1" || L || s)
+k       = HKDF-SHA256(ikm = s,  salt = slotId, info = "bazarish registry binding v1")
+with a word:
+s'      = Argon2id(pass = name "-" word, salt = kNameSalt, kNameArgon2)
+k       = HKDF-SHA256(ikm = s', salt = slotId, info = "bazarish registry binding v1")
+```
+
+- `kNameArgon2` is cheap on purpose: it costs a scan of the log, not a lookup.
+- The registry knows a slot as the pair `(L, slotId)`. A wrong `L` names a slot
+  no client ever reads.
+- `s` and `k` never leave the client.
+
+## 3. Owner keys
+
+```
+nameSeed   = HKDF-SHA256(ikm = the account root's raw Ed25519 private key,
+                         salt = "", info = "bazarish registry name seed v1"), 32 bytes;
+           every primary device has it, since it holds the root
+ownerSeed  = HKDF-SHA256(ikm = nameSeed, salt = slotId,
+                         info = "bazarish registry owner v1" || n)     n: uint32 BE
+Ed25519    private key = HKDF-SHA256(ownerSeed, info = "ed25519")       32 bytes
+ML-DSA-65  xi          = HKDF-SHA256(ownerSeed, info = "ml-dsa-65")     FIPS 204 KeyGen seed
+ownerKey   = {c: Ed25519 SPKI, q: ML-DSA-65 SPKI}
+ownerId    = keyDigest(c || q)
+```
+
+- `n` counts the times this account has held this slot. The wallet keeps the
+  `n` of its last term of each name in the cell; a new term (a purchase or an
+  accepted transfer) takes the next `n`, or the one after the current owner's
+  if that key is the account's own. The key of a held name is found by trying
+  `n` upward from the kept one and stops after `kOwnerScanGap` misses in a row,
+  so a cell written before the last op landed still finds the owner.
+- A device that holds `nameSeed` holds every name and the wallet of the account,
+  now and later. A stolen primary device is answered by a new account: its names
+  are moved there by transfer and its tokens by exchange.
+
+## 4. Log entries
+
+The log is an RFC 9162 Merkle tree (SHA-256); a leaf is the CBOR of one entry.
+Every entry of a head has `prevHead.time < at <= head.time`.
+
+```
+grant       {v, t: "grant",       at, L, slot, ownerKey, priceUsd, expiresAt, receiptId}
+renew       {v, t: "renew",       at, L, slot, expiresAt, receiptId}
+transfer    {v, t: "transfer",    at, L, slot, offer, accept, priceUsd}
+denom-key   {v, t: "denom-key",   at, keyId, valueUsd, spki, issueFrom, issueUntil, acceptUntil}
+denom-stop  {v, t: "denom-stop",  at, keyId}
+rules       {v, t: "rules",       at, version, fromHeadSeq, prices, constants}
+```
+
+- `offer` = owner frame over `{slot, termIndex, from: ownerId, to: newOwnerKey,
+  expiresAt}` under `"bazarish registry offer v1"`. `termIndex` is the log index
+  of the entry that began the current owner's term, so an offer never outlives
+  the term it was made in.
+- `accept` = frame over the same `offer` bytes under
+  `"bazarish registry accept v1"`, signed by `newOwnerKey`.
+- `denom-key`, `denom-stop` and `rules` are signed by the root; the others are
+  the master's, under the head.
+- **One issuing key per denomination.** Two keys of one `valueUsd` whose issue
+  windows overlap are refused: a key for one user only would tag that user.
+  A key signs tokens from `issueFrom` for `kKeyIssueSeconds` and is accepted
+  for `kKeyAcceptSeconds` after that; it is in the log at least
+  `kKeyNoticeSeconds` before its `issueFrom`.
+- **`denom-stop`**: the root stops a key it holds to be compromised - for one,
+  when the master has seen more of its tokens spent than it issued. From this
+  entry on its tokens are refused; the honest tokens still
+  unspent under it are lost with it.
+- **`rules`**: the prices by length and the rule constants of section 14 as a
+  versioned set, in force from head `fromHeadSeq`. A relay that meets a rules
+  version it does not know stops at the head before it and says so.
+- `receiptId` ties an entry to the receipt the master signed for it.
+
+## 5. State
+
+A sparse Merkle tree of depth 256 over `slotId`. Bits are taken from the most
+significant bit of `slotId` first. Leaf hash `SHA-256(0x00 || slotId || leaf)`,
+node hash `SHA-256(0x01 || left || right)`, the empty leaf hash `SHA-256(0x02)`
+and each empty subtree the node hash of two empty subtrees below it. A proof is
+`{empty, siblings}`: bit i of the 32-byte `empty` (most significant bit first)
+marks the sibling at depth i as an empty subtree, and `siblings` lists the
+others from the root down.
+
+```
+leaf      = {v, L, slot, lastSeq,
+             term:   {ownerKey, priceUsd, expiresAt, logIndex}?,   from the log
+             record: {seq, salt, ct, sig}?,                        the owner's
+             offer?}                                               the owner's
+(key, nonce) = HKDF-SHA256(ikm = k, salt = record.salt,
+                           info = "bazarish registry record key v1"), 32 + 12 bytes
+record.ct  = AES-256-GCM(key, nonce, aad = slot || seq || ownerId,
+                         pad(CBOR {descriptor?}, kRecordPadBytes))
+record.sig = owner signature over {L, slot, seq, salt, ct} under "bazarish registry record v1"
+```
+
+- `salt` is 32 random bytes per record, so every record has its own key and two
+  records never share a key and nonce, whatever their `seq`.
+- An absent `record`, or one whose descriptor is absent, means the name points
+  nowhere. A grant and a transfer clear `record` and `offer`.
+- `seq` belongs to the slot: it grows across owners and never resets.
+  `lastSeq` keeps the highest `seq` the slot ever had.
+- **A leaf is never removed.** A slot whose term ran out keeps its last term
+  and `lastSeq` until the next grant, so a new owner continues `seq` and a relay
+  built from scratch still knows it. Whether a slot is free is read from its
+  term and the head's time.
+- The binding is a bare pointer: the target of the descriptor is not asked.
+
+**States, judged at the head's `time`** and never at a reader's own clock:
+**active** until `expiresAt`, **frozen** for `kFreezeSeconds` after it (only
+`renew` is accepted, and the name resolves to nothing), **free** after that. While no head comes, nothing
+expires.
+
+## 6. Head
+
+```
+head = frame under "bazarish registry head v1", signed by the master's head key:
+  {v, rules, epoch, seq, time, logSize, logRoot, stateRoot, cellRoot}
+```
+
+- **The head key** is the master's working key, certified by the root:
+  `{key, channel, notBefore, notAfter}`, where `channel` is the master's sealing
+  key that writes are sealed to. A head is valid when the certificate covered the
+  head's `time`, not the reader's present: a long-silent master leaves its last
+  head valid.
+- **A new head follows every accepted write.** Nothing changes, no head.
+- **`epoch`** is the master's fencing number. It grows by one at every change of
+  the node that signs (section 8.1). A head of a lower `epoch` than one already
+  seen is ignored.
+- **Clock bound.** A relay or a client refuses a head whose `time` is more than
+  `kClockSkewSeconds` ahead of its own clock.
+- A head carries no token counts: a count that moves with each redeem would
+  show the sum of every deposit. Only the master sees how many tokens of a key
+  were issued and spent.
+
+## 7. What is checked
+
+One implementation of these rules lives in common. A relay runs it on every
+head it takes. **The master runs it on every head before publishing**: a head
+it would refuse is never signed, and the write that made it is refused.
+
+1. The head: signature by a head key whose root certificate covers `time`;
+   `epoch` not below the last; `seq` one above the last of the same epoch, or
+   the first of a higher one continuing the last head; `time` above the last
+   and not more than `kClockSkewSeconds` ahead of the own clock; `logSize` not below the
+   last; `rules` the version in force at `seq`.
+2. An RFC 9162 consistency proof from the previous `logRoot` to the new one.
+3. Every new entry, at its `at`:
+   - `grant`: the slot is free (or has never been used); `priceUsd` is the price
+     of `L` in force; `expiresAt - at` is a whole number of years, at most
+     `kMaxPrepaidYears`.
+   - `renew`: the slot is active or frozen; the new `expiresAt` is a whole
+     number of years after the old one and at most `kMaxPrepaidYears` after `at`.
+   - `transfer`: the slot is active; `offer` is signed by the current owner and
+     names the current term's `termIndex` and `ownerId`; `accept` is signed by
+     `offer.to`; the offer's `expiresAt` is not passed and at most
+     `kOfferMaxSeconds` after the head that first carried the offer.
+   - `denom-key`, `denom-stop`, `rules`: signed by the root; the one-issuing-key
+     rule; `keyId = keyDigest(spki)`; issuing starts no earlier than the entry,
+     and `kKeyNoticeSeconds` after it unless the log holds no key of that
+     denomination yet.
+4. Every changed leaf: `term` is what the log gives; `record.seq` above
+   `lastSeq`, `lastSeq` updated; `record.sig` and `offer` by the current owner;
+   `record.ct` exactly `kRecordPadBytes` plus the tag.
+5. `stateRoot` equals the tree rebuilt.
+6. Every changed cell (section 9): `cellId = keyDigest(cellKey)`; `sig` by
+   `cellKey`; `seq` above the previous (the master takes a write only at
+   exactly one above, but an update spanning several heads shows the last); `writtenAt` the head's
+   `time`; `ct` exactly `kCellBytes`; every cell whose `writtenAt` is more than
+   `kCellIdleSeconds` before the head's `time` is gone; `cellRoot` equals the
+   tree rebuilt.
+
+A relay that refuses a head keeps the evidence, goes on serving its last good
+head and reports itself stuck in its view (section 8.2).
+
+## 8. Master
+
+### 8.1 Two nodes
+
+- **A write is done when both nodes have it on disk.** The master answers the
+  client and publishes the head only after the second node has stored the
+  write together with everything the master keeps privately for it: spent
+  serials, the answer under its `opId`, the deposit change.
+- **The second node is unreachable: writes are refused, reads go on.** One node
+  alone is a mode the operator sets in the configuration, never a state the
+  master falls into.
+- **A node that takes over** raises `epoch` by one, takes the latest head the
+  relays hold, and continues from it.
+- **Private state that exists nowhere else** and is never pruned while it can
+  matter: spent serials (until their key passes `acceptUntil`), answers under
+  `opId`, deposits and their credits, the denomination private keys, the head
+  key. Everything else - log, state, cells - can be rebuilt from a relay.
+
+### 8.2 Reads (master and every relay, in the clear)
+
+```
+GET /api/head                                  -> signed head
+GET /api/log?from=&count=                      -> [entry], count at most kPageEntries
+GET /api/consistency?from=&to=                 -> RFC 9162 proof
+GET /api/inclusion?index=&size=                -> RFC 9162 proof
+GET /api/slot/<L>/<slotId hex>                 -> {head, proof, leaf?}
+GET /api/cell/<cellId hex>                     -> {head, proof, cell?}
+GET /api/keys                                  -> [{doc, stopped}]: every token key as the root
+                                                  signed it
+GET /api/update?since=<headSeq>                -> the signed head, the entries, leaves and
+                                                  cells added or changed since that head
+GET /api/view                                  -> relay frame (relays only)
+```
+
+A relay that starts empty asks for `update?since=0`.
+
+A relay view is a frame under `"bazarish registry view v1"` signed by the
+relay's key: `{headSeq, headHash, time, stuck?: {headSeq, reason}}`.
+
+### 8.3 Writes (master only, sealed)
+
+Every write travels sealed, for a gateway is the client's own router and reads
+whatever the application does not seal:
+
+```
+POST /api/sealed   hybrid_seal(channel key, pad({op, body, replyKey}))
+                   -> 200, hybrid_seal(replyKey, pad(answer))
+```
+
+- **The channel key** is the `channel` of the head key's certificate
+  (section 6), so a client checks it against the root like the head itself.
+- **A request** is CBOR `{op, body, replyKey}`; `replyKey` is the public half of
+  a hybrid sealing key the client makes for this one request.
+- **The answer** is CBOR `{v, ok}` or `{v, error, message, detail?}`; `error` is
+  a code of the table below. The outer answer is `200` whatever the inner one,
+  and a body that does not open or decode is `400` in the clear.
+- **Padding**: a sealed message is padded to the smallest of 4 KiB, 16 KiB and
+  128 KiB that holds it, with a 4-byte big-endian length in front.
+- Every op is made from a fresh transient destination.
+
+**Every write is idempotent.** Its body carries `opId`, 32 random bytes the
+client stores before it sends. The same `opId` with the same body gets the same
+answer again; with another body, a refusal. An op that spent tokens keeps its
+answer as long as its serials are kept; any other op for `kOpMemorySeconds`. A
+`slot.record`, `slot.offer` or `cell.put` repeated after that is answered as
+done when the leaf or cell already holds exactly what it asked for.
+
+**Every write is atomic.** The tokens it spends, the entry it adds, the deposit
+it changes and the answer it stores are one transaction. A refused op spends
+nothing.
+
+| op | body | answer |
+|---|---|---|
+| `deposit.open` | `{opId, claim: SHA-256(claimSecret), nonce}` | `{depositId, address}` signed |
+| `deposit.state` | `{depositId, claimSecret}` | `{credits: [receipt], redeemedMicroUsd}` |
+| `deposit.quote` | `{depositId, claimSecret}` | `{rate, from, until}` |
+| `deposit.redeem` | `{opId, depositId, claimSecret, blinded: [{keyId, msg}], cell?}` | `[blindSig]` |
+| `token.exchange` | `{opId, tokens, blinded}` | `[blindSig]` |
+| `slot.buy` | `{opId, L, slot, ownerKey, years, tokens}` | receipt |
+| `slot.renew` | `{opId, L, slot, years, tokens}` | receipt |
+| `slot.record` | `{opId, L, slot, record}` | receipt |
+| `slot.offer` | `{opId, L, slot, offer}` or `{opId, L, slot, revoke}` | receipt |
+| `slot.accept` | `{opId, L, slot, offer, accept}` | receipt |
+| `cell.put` | `{opId, cellId, seq, salt, ct, sig}` | receipt, or `CELL_SEQ` with the current cell |
+
+- **`deposit.open`** costs a puzzle, for an address is a subaddress the wallet
+  scans for good: `nonce` is such that
+  `Argon2id(pass = nonce as 8 bytes big-endian, salt = claim, 4096 KiB, 1 pass,
+  1 lane, 32 bytes)` starts with `kDepositPuzzleBits` zero bits. The claim is
+  fresh, and a claim seen before is refused, so a solution is spent once.
+- **`revoke`** is an owner frame over `{slot, termIndex, revoke: true}` under
+  `"bazarish registry revoke v1"`.
+- **Free writes** (`slot.record`, `slot.offer`, `cell.put`) are limited to
+  `kFreeWritesPerHour` per slot and per cell.
+- **Token**: `{keyId, prepared, sig}`; `prepared` is the RFC 9474 prefix and a
+  32-byte random serial. The master checks the signature under a key that is
+  in the log, accepted at that moment and not stopped, and that `(keyId,
+  prepared)` was never spent, then records it with the `opId`.
+- **Sums**: the tokens of an op add up to exactly the price; change is made
+  beforehand with `token.exchange`, whose inputs and outputs are equal in value.
+- **Prices**: the price of `L` in force, per year. It is frozen in the slot's
+  `term` at `grant` and reset to the price in force at `transfer`; a renewal
+  pays the `term` price, whoever brings the tokens.
+- **Quote**: `deposit.quote` fixes the master's current XMR rate (micro-USD per
+  XMR) for the deposit from now until `until = from + kQuoteSeconds`
+  (3600 s). Quotes are kept; a newer one takes over from its `from`. The client
+  pays `ceil(((wanted + fee) * 10^6 - leftover) * 10^12 / rate)` piconero, where
+  `leftover` is credited minus redeemed micro-USD, and gets exactly `wanted`
+  whole dollars.
+- **Deposit credit**: XMR at the subaddress of `depositId`. When a transfer is
+  first seen, its rate is that of the latest quote whose window holds the
+  transfer's wallet timestamp (taken no later than now), or else the rate of
+  that moment; credit after `kCreditConfirmations`. A credit
+  is keyed by `(depositId, txid)` (one subaddress per deposit, and the wallet
+  reports one incoming sum per transaction and subaddress) and the set of credited keys is never
+  pruned. A credit receipt is signed:
+  `{depositId, txid, piconero, rate, microUsd, at}`. Whole dollars are
+  redeemed into tokens; the cents stay on the deposit.
+- **Receipt**: a master frame `{receiptId, op hash, includeBeforeSeq}`. If no head
+  up to `includeBeforeSeq` carries the write, the receipt and that head are the
+  proof that the master took it and did not include it.
+
+**Refusals.** A refused op spends nothing and changes nothing.
+
+| `error` | Meaning |
+|---|---|
+| `BAD_OP` | not an op, or a body the op does not take |
+| `OP_ID` | this `opId` came with another body |
+| `PROOF_REQUIRED` | the puzzle of `deposit.open` is not solved; `detail` names `bits` |
+| `FUNDS` | the deposit holds less than the redeem asks |
+| `KEY` | a blinded message for a key that does not issue now, or a token whose key does not accept now |
+| `SPENT` | a token was spent before |
+| `LIMIT` | `kFreeWritesPerHour` reached for this slot or cell |
+| `CELL_SEQ` | the cell moved on; `detail` carries the current cell |
+| `UNAVAILABLE` | the second node is out of reach, or the node takes no deposits; nothing was written |
+| `REFUSED` | any other rule of this section, with the rule in `message` |
+
+## 9. Account cell
+
+```
+cellKey   = keys from HKDF-SHA256(nameSeed, info = "bazarish registry cell key v1"),
+            as in section 3
+cellId    = keyDigest(cellKey.c || cellKey.q)
+cellSeed  = HKDF-SHA256(nameSeed, info = "bazarish registry cell seal v1")
+(key, nonce) = HKDF-SHA256(ikm = cellSeed, salt = salt, info = "bazarish registry cell box v1"),
+               32 + 12 bytes, salt 32 random bytes per write
+cell      = {cellKey, seq, writtenAt, salt,
+             ct = AES-256-GCM(key, nonce, aad = cellId || seq,
+                              pad(CBOR {names, tokens, deposits, journal, cellWrittenAt})),
+             sig = cellKey frame over {cellId, seq, salt, ct} under "bazarish registry cell v1"}
+```
+
+- **Read** by `cellId` alone, from the master or any relay; a silent master
+  leaves cells readable.
+- **Write**: signed by `cellKey`, `seq` exactly one above the stored one. A
+  write on a stale cell is refused with the current one, and the client merges
+  (section 10). Only the holder of `cellKey` can make a cell at its `cellId`,
+  so a deleted cell's place stays its owner's.
+- **Created inside the first `deposit.redeem`** (its `cell` field: `{cellId,
+  cellKey, salt, ct, sig}`), which takes `kCellFeeUsd` from that deposit and
+  returns nothing for it. The client makes no other cell, and it does not
+  accept a name by transfer before the account has one.
+- **Size**: `kCellBytes`, every write. An op whose result would not fit is
+  refused by the client before it is made; the client consolidates tokens by
+  exchange before it gets there.
+- **When the client writes**: at once after an op made by hand (opening a
+  deposit, redeeming, buying, renewing, binding, accepting a transfer); within
+  `kCellWriteDelayMaxSeconds` after a change made in the background, at a random
+  moment; and at least once per `kCellKeepaliveSeconds` without one.
+  `cellWrittenAt` inside the sealed state is the writer's clock at that write.
+- **Other primary devices** learn of a write from a self message
+  `device.cell {writtenAt}`, sent after every write. The receiver waits a random
+  2 to 5 minutes, then reads the cell from a relay picked at random and merges it
+  only if its `cellWrittenAt` is not before `writtenAt`. An older cell sends it
+  to the next relay in turn, for two full rounds over the built-in relays; then
+  it stops. A second message before the read only moves `writtenAt` to the
+  newer one. A client showing the wallet reads the cell at once the same way and
+  drops the waiting read. A relay without the cell ends a read that awaits no
+  write.
+- **Deleted after `kCellIdleSeconds` without a write**, by the master and every
+  relay. By then nothing in it is worth anything: its tokens were issued before
+  its last write and are past `acceptUntil`, and its names were paid at most
+  `kMaxPrepaidYears` ahead and are free. The clock is `writtenAt`, set by the
+  master. The deposit claim secrets in it go with it, and any cents left on
+  those deposits.
+
+## 10. The wallet
+
+The wallet is on primary devices only: in the account database and in the
+cell. Nothing about a token is held only in memory: a killed app loses no token
+and repeats no payment.
+
+**A token's state** is `held`, `pending(opId)` or `spent`. Only a `held` token
+is chosen for an op.
+
+**Every op is a journal entry first.** Before anything is sent, one transaction
+writes `{opId, kind, body, inputs, outputs}`: the inputs move to `pending`, and
+for every new token the serial, the prepared message and the blinding inverse
+are written. Then:
+
+1. The op is sent from a fresh destination.
+2. On an answer, one transaction finalizes the new tokens to `held`, moves the
+   inputs to `spent`, stores the receipt and closes the entry.
+3. A refusal that names an input as spent by another op moves that input to
+   `spent`; a refusal because a key no longer issues or accepts closes the
+   entry, and the client makes a new op with a new `opId` under the current key;
+   any other refusal puts the inputs back to `held`. The entry is closed.
+4. No answer - the network broke, the app was killed - leaves the entry open.
+   It is sent again with the same `opId` and body at the next start and after
+   every reconnect, until it is answered.
+
+The open entries travel in the cell with the tokens, so a primary device
+restored from the cell finishes what another started.
+
+**Epochs.** The client reads the token keys from the log. A `held` token whose
+key ends `acceptUntil` within `kTokenRefreshLeadSeconds` is exchanged at a
+random moment in that window. Blinding uses the one issuing key of the log for
+the denomination; a key the log does not hold, or one stopped, is refused. A
+token whose key passed `acceptUntil` is spent; the client shows it as lost only
+then.
+
+**Several primary devices** share the wallet through the cell. A device writes
+the cell with the `seq` it read; on `CELL_SEQ` it merges and writes again. The
+merge takes the union of tokens and journal entries by serial and `opId`, each
+token at the highest of its states on either side (`held < pending < spent`),
+and never drops a token one side holds. Two devices that chose one token for
+two ops are told by the master: the second op is refused for a spent serial.
+
+## 11. Devices
+
+- `nameSeed` comes from the root, so every primary device has it and a secondary
+  device never does. A secondary device buys, renews, binds and transfers
+  nothing and holds no wallet.
+- The account's names travel in the self-message `device.aliases`
+  (`DeviceSync.md`): `aliases: [{alias, word?, notAfter, bound, live}]`. The
+  device that changed a name - bought, renewed, bound, unbound, transferred,
+  received - sends it to every other device at once, and a device that receives
+  it takes the list as the account's names. A primary device that starts
+  without a wallet restores it, names included, from the account cell.
+- Every primary device keeps the records current: when the account's descriptor
+  changes, each bound name gets a new record. The first primary device to see
+  the change writes it; the others see the new `seq` and write nothing.
+
+## 12. Client resolution
+
+1. Derive `L`, `s`, `slotId`, `k`.
+2. Ask the built-in relays and the master for `/api/slot/<L>/<slotId>`.
+3. Check each answer: the head (section 7, rule 1), the state proof against
+   `stateRoot`, the leaf's `term`, `record.sig`.
+4. Take the answers:
+   - none checks out -> the registry is unavailable;
+   - one checks out, the others are silent -> use it;
+   - two heads where one extends the other -> use the newer;
+   - two heads of one `epoch` that do not extend each other, or two leaves with
+     one `seq` and different content -> refuse, and keep both as evidence.
+5. A head older than the last one this client accepted is used if it is a
+   prefix of it (consistency proof); only one that contradicts it is refused.
+6. Open `record.ct` with `k`, the state judged at the head's `time`:
+   - no slot, or a free one -> the name is free;
+   - a frozen slot -> the name is taken and points nowhere, whatever its
+     record holds: the dead link is the owner's last sign that the name
+     expired;
+   - an active slot whose record is absent, empty or does not open (wrong
+     word) -> the name is taken and points nowhere;
+   - otherwise -> the descriptor.
+
+## 13. Who sees what
+
+| Party | Sees | Does not see |
+|---|---|---|
+| Anyone with the log | slots, lengths, terms, transfers, owner keys | descriptors; names longer than a scan of the log can reach |
+| Who knows a name | its descriptor, its history of owner keys | other names of the same owner |
+| Built-in relay | the above, which slots and cells are read | names it cannot scan for |
+| Master | the above, deposits and their amounts, the timing of ops, which first deposit made which cell | which deposit paid for which slot, which slots are one account's |
+
+A scan of the log with the cheap `kNameArgon2` reaches every name up to five
+characters in hours and every dictionary word; names beyond that, and any name
+with a word, stay out of reach.
+
+The timing of ops is the leak left. The client renews a name
+`kRenewLeadSeconds` before its expiry plus a random delay below
+`kRenewSpreadSeconds`, each name on its own, and never makes two ops from one
+destination. Names bought together still expire on one day and are renewed
+within one spread of each other.
+
+## 14. Constants
+
+| Name | Value |
+|---|---|
+| `kNameSalt` | `"bazarish registry name v1"` |
+| `kNameArgon2` | 4096 KiB, 1 pass, 1 lane |
+| `kYearSeconds` | 365 days |
+| `kClockSkewSeconds` | 5 minutes |
+| `kRecordPadBytes` | 1024 (the largest descriptor measures 397 bytes) |
+| `kCellBytes` | 64 KiB |
+| `kCellIdleSeconds` | 3 years (`kKeyIssueSeconds + kKeyAcceptSeconds`) |
+| `kCellWriteDelayMaxSeconds` | 6 hours |
+| `kCellKeepaliveSeconds` | 90 days |
+| `kFreezeSeconds` | 30 days |
+| `kMaxPrepaidYears` | 2 |
+| `kOfferMaxSeconds` | 7 days |
+| `kOwnerScanGap` | 8 |
+| `kOpMemorySeconds` | 30 days |
+| `kFreeWritesPerHour` | 60 |
+| `kPageEntries` | 256 |
+| `kDepositPuzzleBits` | 10 |
+| `kCreditConfirmations` | 10 |
+| `kRenewLeadSeconds` | 30 days |
+| `kRenewSpreadSeconds` | 24 hours |
+| `kCellFeeUsd` | 10 |
+| Token denominations, USD | 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 |
+| Token key | RSA-4096, RFC 9474 RSABSSA-SHA384-PSS-Randomized |
+| `kKeyIssueSeconds` | 1 year |
+| `kKeyAcceptSeconds` | 2 years |
+| `kKeyNoticeSeconds` | 30 days |
+| `kTokenRefreshLeadSeconds` | 180 days |
+
+`kYearSeconds` through `kTokenRefreshLeadSeconds` and the prices are the
+`rules` set of section 4: they change only by a new version in the log.
