@@ -385,7 +385,8 @@ cellSeed  = HKDF-SHA256(nameSeed, info = "bazarish registry cell seal v1")
                32 + 12 bytes, salt 32 random bytes per write
 cell      = {key: cellKey, seq, writtenAt, salt,
              ct = AES-256-GCM(key, nonce, aad = cellId || seq,
-                              pad(CBOR {names, tokens, deposits, journal, cellWrittenAt})),
+                              pad(CBOR {names, tokens, deposits, removedDeposits, gifts, journal,
+                                        cellWrittenAt})),
              sig = cellKey frame over {cellId, seq, salt, ct} under "bazarish registry cell v1"}
 ```
 
@@ -428,6 +429,18 @@ cell      = {key: cellKey, seq, writtenAt, salt,
 The wallet is on primary devices only: in the account database and in the
 cell. Nothing about a token is held only in memory: a killed app loses no token
 and repeats no payment.
+
+**Deposits.** A wallet holds at most `kMaxDeposits` deposits, those whose
+`deposit.open` is still unanswered included; `deposit.open` is not sent past
+that, so deposits alone cannot fill the cell. The master cannot hold a wallet to
+it, for it does not know which deposits are one account's. A deposit whose
+credited and redeemed sums are equal can be deleted: its record, claim secret
+included, leaves the wallet, and `removedDeposits` gets `{depositId, removedAt}`.
+Merging a cell drops every deposit named there. An entry older than
+`kRemovalNoticeSeconds` is left out at the next cell write; a device that reads
+no cell for that long can bring the deposit back, with its secret, and it is
+deleted again by hand. The master keeps the address and credits it; once
+deleted, those credits are not seen.
 
 **A token's state** is `held`, `pending(opId)`, `spent` or `given`. Only a
 `held` token is chosen for an op.
@@ -583,6 +596,8 @@ within one spread of each other.
 | `kKeyNoticeSeconds` | 30 days |
 | `kTokenRefreshLeadSeconds` | 180 days |
 | `kGiftReturnLeadSeconds` | 7 days |
+| `kMaxDeposits` | 10 |
+| `kRemovalNoticeSeconds` | 7 days |
 
 `kYearSeconds` through `kTokenRefreshLeadSeconds` and the prices are the
 `rules` set of section 4: they change only by a new version in the log.
