@@ -52,8 +52,10 @@ k       = HKDF-SHA256(ikm = s', salt = slotId, info = "bazarish registry binding
 ```
 
 - `kNameArgon2` is cheap on purpose: it costs a scan of the log, not a lookup.
-- The registry knows a slot as the pair `(L, slotId)`. A wrong `L` names a slot
-  no client ever reads.
+- The registry knows a slot as the pair `(L, slotId)` and keys its state by
+  `slotKey = SHA-256("bazarish registry state key v1" || L || slotId)`. A grant
+  with a wrong `L` takes a slot of its own that no client reads, and the real
+  slot stays free.
 - `s` and `k` never leave the client.
 
 ## 3. Owner keys
@@ -86,12 +88,16 @@ The log is an RFC 9162 Merkle tree (SHA-256); a leaf is the CBOR of one entry.
 Every entry of a head has `prevHead.time < at <= head.time`.
 
 ```
-grant       {v, t: "grant",       at, L, slot, ownerKey, priceUsd, expiresAt, receiptId}
+grant       {v, t: "grant",       at, L, slot, owner, priceUsd, expiresAt, receiptId}
 renew       {v, t: "renew",       at, L, slot, expiresAt, receiptId}
 transfer    {v, t: "transfer",    at, L, slot, offer, accept, priceUsd}
-denom-key   {v, t: "denom-key",   at, keyId, valueUsd, spki, issueFrom, issueUntil, acceptUntil}
-denom-stop  {v, t: "denom-stop",  at, keyId}
-rules       {v, t: "rules",       at, version, fromHeadSeq, prices, constants}
+denom-key   {v, t: "denom-key",   at, doc: {body, sig}}
+denom-stop  {v, t: "denom-stop",  at, doc: {body, sig}}
+rules       {v, t: "rules",       at, doc: {body, sig}}
+
+denom-key body   {v, keyId, valueUsd, spki, issueFrom, issueUntil, acceptUntil}
+denom-stop body  {v, keyId}
+rules body       {v, version, fromHeadSeq, prices}
 ```
 
 - `offer` = owner frame over `{slot, termIndex, from: ownerId, to: newOwnerKey,
@@ -111,15 +117,16 @@ rules       {v, t: "rules",       at, version, fromHeadSeq, prices, constants}
   when the master has seen more of its tokens spent than it issued. From this
   entry on its tokens are refused; the honest tokens still
   unspent under it are lost with it.
-- **`rules`**: the prices by length and the rule constants of section 14 as a
-  versioned set, in force from head `fromHeadSeq`. A relay that meets a rules
+- **`rules`**: the prices by length as a versioned set, in force from head
+  `fromHeadSeq`. The constants of section 14 are not part of it: they change
+  only with the code. This build knows rules version 1 alone. A relay that meets a rules
   version it does not know stops at the head before it and says so.
 - `receiptId` ties an entry to the receipt the master signed for it.
 
 ## 5. State
 
-A sparse Merkle tree of depth 256 over `slotId`. Bits are taken from the most
-significant bit of `slotId` first. Leaf hash `SHA-256(0x00 || slotId || leaf)`,
+A sparse Merkle tree of depth 256 over `slotKey`. Bits are taken from the most
+significant bit of `slotKey` first. Leaf hash `SHA-256(0x00 || slotKey || leaf)`,
 node hash `SHA-256(0x01 || left || right)`, the empty leaf hash `SHA-256(0x02)`
 and each empty subtree the node hash of two empty subtrees below it. A proof is
 `{empty, siblings}`: bit i of the 32-byte `empty` (most significant bit first)
@@ -128,13 +135,13 @@ others from the root down.
 
 ```
 leaf      = {v, L, slot, lastSeq,
-             term:   {ownerKey, priceUsd, expiresAt, logIndex}?,   from the log
+             term:   {owner, priceUsd, expiresAt, logIndex}?,      from the log
              record: {seq, salt, ct, sig}?,                        the owner's
              offer?}                                               the owner's
 (key, nonce) = HKDF-SHA256(ikm = k, salt = record.salt,
                            info = "bazarish registry record key v1"), 32 + 12 bytes
 record.ct  = AES-256-GCM(key, nonce, aad = slot || seq || ownerId,
-                         pad(CBOR {descriptor?}, kRecordPadBytes))
+                         pad(CBOR {d?}, kRecordPadBytes))     d: the descriptor
 record.sig = owner signature over {L, slot, seq, salt, ct} under "bazarish registry record v1"
 ```
 
@@ -170,7 +177,7 @@ head = frame under "bazarish registry head v1", signed by the master's head key:
 - **A new head follows every accepted write.** Nothing changes, no head.
 - **`epoch`** is the master's fencing number. It grows by one at every change of
   the node that signs (section 8.1). A head of a lower `epoch` than one already
-  seen is ignored.
+  seen is refused, and a relay stops on it.
 - **Clock bound.** A relay or a client refuses a head whose `time` is more than
   `kClockSkewSeconds` ahead of its own clock.
 - A head carries no token counts: a count that moves with each redeem would
@@ -184,11 +191,10 @@ head it takes. **The master runs it on every head before publishing**: a head
 it would refuse is never signed, and the write that made it is refused.
 
 1. The head: signature by a head key whose root certificate covers `time`;
-   `epoch` not below the last; `seq` one above the last of the same epoch, or
-   the first of a higher one continuing the last head; `time` above the last
+   `epoch` not below the last; `seq` above the last; `time` above the last
    and not more than `kClockSkewSeconds` ahead of the own clock; `logSize` not below the
    last; `rules` the version in force at `seq`.
-2. An RFC 9162 consistency proof from the previous `logRoot` to the new one.
+2. The log extended by the new entries has the head's `logSize` and `logRoot`.
 3. Every new entry, at its `at`:
    - `grant`: the slot is free (or has never been used); `priceUsd` is the price
      of `L` in force; `expiresAt - at` is a whole number of years, at most
@@ -210,11 +216,11 @@ it would refuse is never signed, and the write that made it is refused.
 6. Every changed cell (section 9): `cellId = keyDigest(cellKey)`; `sig` by
    `cellKey`; `seq` above the previous (the master takes a write only at
    exactly one above, but an update spanning several heads shows the last); `writtenAt` the head's
-   `time`; `ct` exactly `kCellBytes`; every cell whose `writtenAt` is more than
-   `kCellIdleSeconds` before the head's `time` is gone; `cellRoot` equals the
+   `time`; `ct` exactly `kCellBytes`; every cell whose `writtenAt` is
+   `kCellIdleSeconds` or more before the head's `time` is gone; `cellRoot` equals the
    tree rebuilt.
 
-A relay that refuses a head keeps the evidence, goes on serving its last good
+A relay that refuses a head keeps the reason, goes on serving its last good
 head and reports itself stuck in its view (section 8.2).
 
 ## 8. Master
@@ -228,8 +234,9 @@ head and reports itself stuck in its view (section 8.2).
 - **The second node is unreachable: writes are refused, reads go on.** One node
   alone is a mode the operator sets in the configuration, never a state the
   master falls into.
-- **A node that takes over** raises `epoch` by one, takes the latest head the
-  relays hold, and continues from it.
+- **A node takes over** when the operator sets it to `master` with a higher
+  `epoch` and restarts it; it continues from the state it holds as the second
+  node. Nothing switches over by itself.
 - **Private state that exists nowhere else** and is never pruned while it can
   matter: spent serials (until their key passes `acceptUntil`), answers under
   `opId`, deposits and their credits, the denomination private keys, the head
@@ -309,6 +316,8 @@ nothing.
   fresh, and a claim seen before is refused, so a solution is spent once.
 - **`revoke`** is an owner frame over `{slot, termIndex, revoke: true}` under
   `"bazarish registry revoke v1"`.
+- **`slot.accept`** is refused unless its `offer` is the one the slot's leaf
+  holds, so a revoked or replaced offer cannot be accepted.
 - **Free writes** (`slot.record`, `slot.offer`, `cell.put`) are limited to
   `kFreeWritesPerHour` per slot and per cell.
 - **Token**: `{keyId, prepared, sig}`; `prepared` is the RFC 9474 prefix and a
@@ -335,7 +344,9 @@ nothing.
   pruned. A credit receipt is signed:
   `{depositId, txid, piconero, rate, microUsd, at}`. Whole dollars are
   redeemed into tokens; the cents stay on the deposit.
-- **Receipt**: a master frame `{receiptId, op hash, includeBeforeSeq}`. If no head
+- **Receipt**: a master frame `{receiptId, op hash, includeBeforeSeq}`. For
+  `slot.buy` and `slot.renew` the `receiptId` is the one in the `grant` or
+  `renew` entry. If no head
   up to `includeBeforeSeq` carries the write, the receipt and that head are the
   proof that the master took it and did not include it.
 
@@ -363,7 +374,7 @@ cellId    = keyDigest(cellKey.c || cellKey.q)
 cellSeed  = HKDF-SHA256(nameSeed, info = "bazarish registry cell seal v1")
 (key, nonce) = HKDF-SHA256(ikm = cellSeed, salt = salt, info = "bazarish registry cell box v1"),
                32 + 12 bytes, salt 32 random bytes per write
-cell      = {cellKey, seq, writtenAt, salt,
+cell      = {key: cellKey, seq, writtenAt, salt,
              ct = AES-256-GCM(key, nonce, aad = cellId || seq,
                               pad(CBOR {names, tokens, deposits, journal, cellWrittenAt})),
              sig = cellKey frame over {cellId, seq, salt, ct} under "bazarish registry cell v1"}
@@ -375,8 +386,8 @@ cell      = {cellKey, seq, writtenAt, salt,
   write on a stale cell is refused with the current one, and the client merges
   (section 10). Only the holder of `cellKey` can make a cell at its `cellId`,
   so a deleted cell's place stays its owner's.
-- **Created inside the first `deposit.redeem`** (its `cell` field: `{cellId,
-  cellKey, salt, ct, sig}`), which takes `kCellFeeUsd` from that deposit and
+- **Created inside the first `deposit.redeem`** (its `cell` field: `{cellKey,
+  salt, ct, sig}`, the `cellId` derived from `cellKey`), which takes `kCellFeeUsd` from that deposit and
   returns nothing for it. The client makes no other cell, and it does not
   accept a name by transfer before the account has one.
 - **Size**: `kCellBytes`, every write. An op whose result would not fit is
@@ -432,8 +443,8 @@ The open entries travel in the cell with the tokens, so a primary device
 restored from the cell finishes what another started.
 
 **Epochs.** The client reads the token keys from the log. A `held` token whose
-key ends `acceptUntil` within `kTokenRefreshLeadSeconds` is exchanged at a
-random moment in that window. Blinding uses the one issuing key of the log for
+key ends `acceptUntil` within `kTokenRefreshLeadSeconds` is exchanged at the
+client's next pass over its names and wallet. Blinding uses the one issuing key of the log for
 the denomination; a key the log does not hold, or one stopped, is refused. A
 token whose key passed `acceptUntil` is spent; the client shows it as lost only
 then.
@@ -471,9 +482,9 @@ two ops are told by the master: the second op is refused for a spent serial.
    - one checks out, the others are silent -> use it;
    - two heads where one extends the other -> use the newer;
    - two heads of one `epoch` that do not extend each other, or two leaves with
-     one `seq` and different content -> refuse, and keep both as evidence.
-5. A head older than the last one this client accepted is used if it is a
-   prefix of it (consistency proof); only one that contradicts it is refused.
+     one `seq` and different content -> refuse.
+5. The client keeps no head between lookups: each lookup is judged on the
+   answers it gets.
 6. Open `record.ct` with `k`, the state judged at the head's `time`:
    - no slot, or a free one -> the name is free;
    - a frozen slot -> the name is taken and points nowhere, whatever its
@@ -496,7 +507,7 @@ A scan of the log with the cheap `kNameArgon2` reaches every name up to five
 characters in hours and every dictionary word; names beyond that, and any name
 with a word, stay out of reach.
 
-The timing of ops is the leak left. The client renews a name
+The timing of ops is the leak left. The client renews a name for one year
 `kRenewLeadSeconds` before its expiry plus a random delay below
 `kRenewSpreadSeconds`, each name on its own, and never makes two ops from one
 destination. Names bought together still expire on one day and are renewed

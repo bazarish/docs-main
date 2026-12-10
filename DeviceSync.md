@@ -105,7 +105,8 @@ Account state propagates to the user's other devices as dedicated **self-message
   left.
 - `device.account-name` - `name`: the account renamed itself.
 - `device.account-prefs` - `acceptCalls` and `sendReceipts`: the account's own answers, which must be the same wherever it is reached from. A notice carries what it knows about; a field it omits is left as it was.
-- `device.aliases` - `aliases: [{alias, word?, notAfter, bound, live}]`: the names this account holds, sent by the device that changed one. A receiver takes the list as it is (`api/AliasRegistry.md`, Devices).
+- `device.aliases` - `aliases: [{alias, word?, notAfter, bound, live, renewAfter}]`: the names this account holds, sent by the device that changed one. A receiver takes the list as it is, except `renewAfter`, which it draws itself (`api/AliasRegistry.md`, Devices).
+- `device.cell` - `writtenAt`: a primary device wrote the account's cell at that time. Another primary device of the account rereads the cell after a random delay; other devices ignore it.
 - `call.taken` - the device that answered or refused an incoming call, stopping the others ringing (`api/Calls.md`).
 - `device.epochs` - `epochs`: the private halves of epoch keys, `[{n, g, by, pem}]`. Sent by a primary device to each of the account's other devices on that device's own key: when it makes a key, in answer to `device.contacts-request`, and after a revocation to each device that stays. Taken only from a primary device, and only keys a primary device made (`Identity.md`, Epoch keys).
 - `device.contacts-request` - no fields: the device that signed it wants the address book. Written to each of the account's other devices on its own key. Sent once, automatically, on a device's first sync that reaches the server, and manually from the account window; an account with no other device sends nothing. A primary device answers it with its epoch keys as well (`device.epochs`).
