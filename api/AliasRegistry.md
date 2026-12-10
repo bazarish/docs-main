@@ -484,6 +484,16 @@ After step 2 the code is worth nothing to anyone, the giver included. The master
 sees one exchange and cannot link the tokens to the account that redeemed or
 gave them.
 
+The giver's balance drops when the code is made. The wallet keeps a record of
+each code, `{giftId, at, until, tokens}`, with `until` the earliest `acceptUntil`
+of its keys, and lists it while any of its tokens is `given`; the record travels
+in the cell, and records whose tokens are all past `given` are dropped. The
+giver can show the code again or take it back: taking back is the same exchange
+as taking, so it returns whatever the taker has not spent, and an empty result
+means the code was used. A `given` token is never moved to a newer key, for that
+exchange would void the code; instead the wallet takes back every code within
+`kGiftReturnLeadSeconds` of its `until` at its next pass.
+
 ## 11. Devices
 
 - `nameSeed` comes from the root, so every primary device has it and a secondary
@@ -572,6 +582,7 @@ within one spread of each other.
 | `kKeyAcceptSeconds` | 2 years |
 | `kKeyNoticeSeconds` | 30 days |
 | `kTokenRefreshLeadSeconds` | 180 days |
+| `kGiftReturnLeadSeconds` | 7 days |
 
 `kYearSeconds` through `kTokenRefreshLeadSeconds` and the prices are the
 `rules` set of section 4: they change only by a new version in the log.
