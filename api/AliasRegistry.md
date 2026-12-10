@@ -85,7 +85,7 @@ ownerId    = keyDigest(c || q)
   so a cell written before the last op landed still finds the owner.
 - A device that holds `nameSeed` holds every name and the wallet of the account,
   now and later. A stolen primary device is answered by a new account: its names
-  are moved there by transfer and its tokens by exchange.
+  are moved there by transfer and its tokens are handed over as a code.
 
 ## 4. Log entries
 
@@ -429,8 +429,8 @@ The wallet is on primary devices only: in the account database and in the
 cell. Nothing about a token is held only in memory: a killed app loses no token
 and repeats no payment.
 
-**A token's state** is `held`, `pending(opId)` or `spent`. Only a `held` token
-is chosen for an op.
+**A token's state** is `held`, `pending(opId)`, `spent` or `given`. Only a
+`held` token is chosen for an op.
 
 **Every op is a journal entry first.** Before anything is sent, one transaction
 writes `{opId, kind, body, inputs, outputs}`: the inputs move to `pending`, and
@@ -461,9 +461,28 @@ then.
 **Several primary devices** share the wallet through the cell. A device writes
 the cell with the `seq` it read; on `CELL_SEQ` it merges and writes again. The
 merge takes the union of tokens and journal entries by serial and `opId`, each
-token at the highest of its states on either side (`held < pending < spent`),
+token at the highest of its states on either side (`held < pending < spent`,
+`given` ranks with `spent`),
 and never drops a token one side holds. Two devices that chose one token for
 two ops are told by the master: the second op is refused for a spent serial.
+
+**Handing tokens over.** A wallet hands a sum to anyone as a code: the
+base64url of the canonical CBOR `{tokens: [{keyId, prepared, sig}]}`, tokens
+whose values add up to the sum. The giver picks them as for a payment, making
+change with `token.exchange` first when no set adds up exactly, and moves them
+to `given`, which no op chooses. The code is a bearer instrument until it is
+taken:
+
+1. The taker checks each token against the token keys of the log (the key is
+   known, not stopped, accepts now, the signature holds) and adds them as `held`.
+2. One `token.exchange` spends them all and issues the taker's own tokens, each
+   input's value split into the issuing denominations.
+3. A refusal that names an input as spent moves it to `spent` and the exchange
+   is made again with the rest; when none is left the code was taken before.
+
+After step 2 the code is worth nothing to anyone, the giver included. The master
+sees one exchange and cannot link the tokens to the account that redeemed or
+gave them.
 
 ## 11. Devices
 
