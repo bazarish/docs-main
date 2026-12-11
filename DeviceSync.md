@@ -81,7 +81,7 @@ Account state propagates to the user's other devices as dedicated **self-message
 - `device.contact-name` - a local contact rename, carrying `peer` (fingerprint) and the new `name`.
 - `device.message` - what this device has sent to a contact, so the conversation reads the same on all of them.
 - `device.delegation-term` - the term this account delegates its destination for; the shortest choice takes precedence.
-- `device.saved` - a message the user kept for themselves, carrying it in `message`. The chat it belongs to is the account's own fingerprint, which no contact can hold.
+- `device.saved` - a message the user kept for themselves, carrying it in `message`. The chat it belongs to is the account's own fingerprint, which no contact can hold. A file over the message limit, or a folder, is carried as in a conversation: a torrent ticket naming the device that saved it, from which the account's other devices fetch it while it seeds.
 - `device.saved-clear` - that chat, emptied on every device.
 - `device.contact-remove` - a contact removed, carrying `peer`. Every device drops the contact and its conversation; the device that sent it is also the one that revoked their pass.
 - `device.contact-block` - `peer` and `blocked`: mail and contact requests from them are dropped as they are read, on every device. The conversation is not touched.
