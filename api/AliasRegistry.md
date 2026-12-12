@@ -19,11 +19,12 @@ and of its word, and the descriptor a name points at, are in
   and a sync address of its own, a b33, the same read API on a separate circuit for
   the agreed relays. Both move with the role.
 - **Relay**: a full mirror that checks every entry, leaf and cell, serves reads
-  and signs what it has seen. Public repository, deb packages. The relays a
+  and signs what it has seen. Public repository, packages. The relays a
   client reads from are built into the client: trusted community nodes. Holds
   no keys but its own and no money.
 - **Client**: derives everything from the name, reads from the built-in relays
-  and the master, writes to the master through the sealed channel. The wallet,
+  and the master, writes to the master through the sealed channel. It reaches
+  each of them through the node channel (section 8.2). The wallet,
   the account cell and every owner's op live on primary devices only
   (section 11).
 
@@ -226,7 +227,7 @@ it would refuse is never signed, and the write that made it is refused.
    tree rebuilt.
 
 A relay that refuses a head keeps the reason, goes on serving its last good
-head and reports itself stuck in its view (section 8.2).
+head and reports itself stuck in its view (section 8.3).
 
 ## 8. Master
 
@@ -247,7 +248,42 @@ head and reports itself stuck in its view (section 8.2).
   `opId`, deposits and their credits, the denomination private keys, the head
   key. Everything else - log, state, cells - can be rebuilt from a relay.
 
-### 8.2 Reads (master and every relay, in the clear)
+### 8.2 The node channel
+
+A client reaches the master and every relay through one channel, the one
+`SealedPeer` in common implements for any node. A node is named
+`<host>#<fingerprint>`: its I2P address and the fingerprint of its node key, an
+identity (Ed25519 and ML-DSA-65) with a sealing key (X25519 and ML-KEM-768).
+The client holds the master's and the built-in relays' names.
+
+```
+GET  /peer/card    -> the node's card: {v, kind: "bazarish peer card", sealing}
+                      signed by its identity
+POST /peer         hybrid_seal(sealing, kid, frame([request, replyKey, padAnswer]))
+                   -> 200, hybrid_seal(replyKey, kid, frame(answer))
+```
+
+- **The card** is taken once and kept for the run. A card signed by another key
+  than the name's fingerprint is refused: the client logs
+  `peer <host>: key <signer> is not the pinned <fingerprint>, refused` and asks
+  nothing of that node.
+- **A request** carries the HTTP request the client means (method, path, query,
+  headers, body), the public half of a sealing key the client makes for this
+  one request, and whether the answer is padded. The node opens it, answers it
+  as the plain request would be answered, and seals the answer, status and body,
+  to that key. A body that does not open is `400` in the clear.
+- **`kid`** is the first 16 bytes of `keyDigest` of the recipient's sealing key.
+- **The frame** is a 4-byte big-endian length, the message and zeros. Through a
+  gateway, whose operator is the client's router and sees every byte the
+  application does not seal, a request and its answer are padded to the
+  smallest of 4, 16, 32, 64 and 128 KiB that holds them, past 128 KiB to a
+  multiple of it. On a direct I2P path nothing is padded.
+- **The master's node key** moves with the role, like the public address.
+
+Relays and the master do not use the channel between themselves: a relay asks
+the master on its own I2P path, whose address names the master's key.
+
+### 8.3 Reads (master and every relay)
 
 ```
 GET /api/head                                  -> signed head
@@ -268,10 +304,10 @@ A relay that starts empty asks for `update?since=0`.
 A relay view is a frame under `"bazarish registry view v1"` signed by the
 relay's key: `{headSeq, headHash, time, stuck?: {headSeq, reason}}`.
 
-### 8.3 Writes (master only, sealed)
+### 8.4 Writes (master only, sealed)
 
-Every write travels sealed, for a gateway is the client's own router and reads
-whatever the application does not seal:
+Every write travels sealed to the registry's channel key, inside the node
+channel to the master:
 
 ```
 POST /api/sealed   hybrid_seal(channel key, kid, pad({op, body, replyKey}))
