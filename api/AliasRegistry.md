@@ -407,7 +407,7 @@ nothing.
 | `SPENT` | a token was spent before |
 | `LIMIT` | `kFreeWritesPerHour` reached for this slot or cell |
 | `CELL_SEQ` | the cell moved on; `detail` carries the current cell |
-| `UNAVAILABLE` | the second node is out of reach, or the node takes no deposits; nothing was written |
+| `UNAVAILABLE` | the second node is out of reach, the node takes no deposits, or it is checking as many puzzles as it can at once; nothing was written |
 | `REFUSED` | any other rule of this section, with the rule in `message` |
 
 ## 9. Account cell
