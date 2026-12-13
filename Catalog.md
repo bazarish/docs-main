@@ -152,6 +152,8 @@ All nodes and clients meet under one info hash:
 catalogHash = the first 20 bytes of SHA-256("bazarish catalog v1")
 ```
 
+The built-in trackers are the same list the clients and seeders use for torrents.
+
 - **A node** announces its destination under `catalogHash` to the built-in
   trackers every `kAnnounceSeconds`, and in the I2P torrent DHT, which it runs on
   its own destination. The hosts a tracker or the DHT names are taken only once
@@ -166,15 +168,20 @@ A node that runs over SAM has no DHT and meets others through trackers and
 
 ## 7. Publishing
 
-A bot or group account publishes when its operator makes it public. The host:
+A bot or group account is not public until its operator makes it public. The host:
 
-- mines the account's nonce once, stronger than the floor when the catalog is full;
+- mines the account's nonce once in the background, stronger than the floor when
+  the catalog is full, and keeps publishing with the nonce it has meanwhile;
 - issues a listing with the account's display name, its status text as `about`,
-  its invite and up to `kMaxAliases` of its live aliases with their proofs;
+  its invite and up to `kMaxAliases` of its live aliases with their proofs; every
+  live alias goes in unless the operator leaves it out;
 - sends it to `kPublishNodes` known nodes at random, never its own, from a
   throwaway destination, each account at its own random time;
-- issues a new listing within `kListingLifetimeSeconds`, and a removal when the
-  account stops being public.
+- issues a new listing within `kListingLifetimeSeconds`, when the listed content
+  changes, or when the operator asks for it, never sooner than
+  `kMinReissueSeconds` after the last one;
+- issues a removal at once when the account stops being public, is switched off
+  or is deleted, and sends it until a node takes it.
 
 A host that has at least one public account runs a node. The node's destination
 is its own, not any account's.
