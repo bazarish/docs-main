@@ -155,11 +155,13 @@ catalogHash = the first 20 bytes of SHA-256("bazarish catalog v1")
 The built-in trackers are the same list the clients and seeders use for torrents.
 
 - **A node** announces its destination under `catalogHash` to the built-in
-  trackers every `kAnnounceSeconds`, and in the I2P torrent DHT, which it runs on
+  trackers every `kAnnounceSeconds`, naming itself by its full base64 destination
+  in `ip=<base64>.i2p` (an I2P tracker hears only its local tunnel, so a peer
+  that names no destination joins no swarm), and in the I2P torrent DHT, which it runs on
   its own destination. The hosts a tracker or the DHT names are taken only once
   they show a node card and answer `hello`.
 - **A client** asks the built-in trackers for `catalogHash` from a throwaway
-  destination of its warm pool and sends `event=stopped` once it has the answer.
+  destination of its warm pool without `ip=`: it reads the swarm and never joins it.
   It keeps up to `kKnownNodes` node addresses, taken from trackers and from the
   `nodes` of answers, and drops a node after `kNodeFailures` failures in a row.
 
