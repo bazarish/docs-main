@@ -19,6 +19,7 @@ component implements.
 - [Messages](Messages.md) - delivery class vs content type; the content-type registry
 - [Bots](Bots.md) - bots as ordinary identities; commands, inline keyboards, callbacks
 - [Groups](Groups.md) - groups and channels as a relaying bot; the `group` block, names, roles, reactions
+- [Catalog](Catalog.md) - search of public bots and groups: signed listings kept whole by every node
 - [Seeder](Seeder.md) - an account that keeps and seeds its users' torrents, holding no key
 - [Stories](Stories.md) - photos and videos sent to contacts for 1 to 3 days, video through a seeder
 - [DeviceSync](DeviceSync.md) - multi-device enrollment and E2E state sync
