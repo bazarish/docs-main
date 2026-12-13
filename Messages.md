@@ -671,8 +671,8 @@ authority.
 
 | State | Definition | Asserted by |
 |---|---|---|
-| **preparing** | The sending client is making ready the address the message will be sent from. | The sending client (local knowledge). |
-| **in flight** | The message is in the sending client's outbox: being transferred to the recipient's serving destination, or waiting for it to answer. | The sending client (local knowledge). |
+| **queued** | The message waits in the sending client's outbox for its turn: an earlier message to the same recipient is under way, the way to the recipient is closed, or the sending device has no network. | The sending client (local knowledge). |
+| **in flight** | An attempt is under way: the sending client makes ready the address the message leaves from, transfers it to the recipient's serving destination and waits for it to answer. | The sending client (local knowledge). |
 | **stored** | The envelope is held in the recipient's mailbox. | The recipient's server, in a confirmation signed over the delivery id and returned in the reply on the same stream (`api/Federation.md`). The client dials from an address that accepts no inbound connections, so the reply is the only path available to a confirmation. |
 | **read** | The recipient has read the message. | The recipient's client, in a read `receipt` content message. Optional: a client may be configured not to send receipts. |
 
