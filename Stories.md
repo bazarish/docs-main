@@ -48,8 +48,9 @@ fall to the author:
 1. The author's client builds the encrypted torrent and seeds it.
 2. It sends `seed` with `until` = `expiresAt` to every seeder that serves it.
 3. When a seeder reports the torrent `seeding`, the client sends `story` to the
-   audience. `torrent.peers` names only the seeders that hold the whole data. The
-   torrent is announced on no DHT and no tracker.
+   audience. `torrent.peers` names only the destinations of the seeders that hold
+   the whole data. The torrent is announced on no tracker by its author; each seeder
+   announces it from its own destination for the story.
 4. The author's client then stops seeding it.
 
 An account with no seeder serving it publishes photo stories only. A seeder that

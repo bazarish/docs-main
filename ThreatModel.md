@@ -223,7 +223,7 @@ path: a contact added once is reached without it.
 
 ## A torrent swarm
 
-An encrypted torrent is announced on the public DHT and the public I2P trackers
+An encrypted torrent is announced on the public I2P trackers
 (`api/FileTransfer.md`). Anyone there sees its info hash, its Padme length, its
 sealed name and the b32 of every destination that seeds or fetches it, and can fetch
 its ciphertext. The key travels only in the message. A seeder knows the accounts it

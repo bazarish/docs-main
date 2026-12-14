@@ -61,18 +61,19 @@ Every file sent in a chat travels as an encrypted torrent:
   the Padme length (Nikitin et al., PURBs, 2019). A peer sees neither names, count nor
   sizes of a folder's files; the `files` list in the message lays the stream out on
   disk.
-- Announced like any torrent: on the public DHT and the public I2P trackers, from
-  its own one-time destination. Peers also come from `peers` in the message.
+- Announced on the public I2P trackers, from its own one-time destination. Peers
+  also come from `peers` in the message.
 
 Each torrent is seeded from its own one-time destination, so a sender's torrents
-are not linked by the sender's address. A seeder seeds all the torrents of one
-account from one destination, which every message it serves names (`Seeder.md`).
+are not linked by the sender's address. A seeder seeds each torrent from a
+destination the sender made for that torrent alone (`Seeder.md`), so a seeder's
+torrents are not linked by its address either.
 
 A received file passed on to another chat is the same torrent with the same key,
 and everyone who holds it seeds one swarm. When the passing device holds the data,
 the message names that device's destination. When it does not, the message names
-the `peers` of the message it came in. Both add the seeders serving the
-passing account.
+the `peers` of the message it came in. Both add a new destination for each seeder
+serving the passing account.
 
 A receiver may keep an encrypted single file as the torrent's ciphertext and
 decrypt it only where it is saved. A folder, and a plain torrent, is saved where the

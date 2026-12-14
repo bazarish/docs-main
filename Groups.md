@@ -112,8 +112,8 @@ author.
 
 A file too large for a message is posted as a torrent. The host relays the post
 as the author sent it, `peers` included, and runs no torrent of its own. Members
-find the author, the author's seeders and each other through `peers`, the public
-DHT and the trackers every torrent is announced on (`api/FileTransfer.md`). A
+find the author, the author's seeders and each other through `peers` and the
+trackers every torrent is announced on (`api/FileTransfer.md`). A
 member's client that has no peers for such a file sends the host `file.seed` with
 `infohash`; the host passes the ask to the author at most once in ten minutes per
 file, without naming who asked. The host holds no copy of the file.
@@ -257,8 +257,9 @@ In a `group` every member who is in holds the names of all members. A
 - `total` is exact: it tells the members of a `group` of a join or a leave as
   it happens.
 - A name in `names` or `you` is at most 128 bytes (32 code points, *Names*), and
-  one letter carries at most 1000 names. A letter outside these bounds is
-  malformed.
+  one letter carries at most 1000 names. A group holds at most 100000 members, so
+  `total` is at most 100000 and `parts` at most 100; the host admits no member
+  past that. A letter outside these bounds is malformed.
 
 ## Mentions
 

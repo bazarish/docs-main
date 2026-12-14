@@ -99,7 +99,7 @@ a client's gateway path.
 | `POST /catalog/v1/fetch` | `{accounts: [fpRaw]}`, at most `kFetchBatch` | `{listings: [listing]}` |
 | `POST /catalog/v1/publish` | listing | `{taken}` or a refusal |
 | `POST /catalog/v1/search` | `{q, limit?}` | `{results: [{listing, age}], nodes: [address]}` |
-| `POST /catalog/v1/hello` | `{address, dht?: {host, port}}` | `{nodes: [address], dht?: {host, port}}` |
+| `POST /catalog/v1/hello` | `{address}` | `{nodes: [address]}` |
 
 Bodies and answers are canonical CBOR.
 
@@ -157,16 +157,12 @@ The built-in trackers are the same list the clients and seeders use for torrents
 - **A node** announces its destination under `catalogHash` to the built-in
   trackers every `kAnnounceSeconds`, naming itself by its full base64 destination
   in `ip=<base64>.i2p` (an I2P tracker hears only its local tunnel, so a peer
-  that names no destination joins no swarm), and in the I2P torrent DHT, which it runs on
-  its own destination. The hosts a tracker or the DHT names are taken only once
-  they show a node card and answer `hello`.
+  that names no destination joins no swarm). The hosts a tracker names are taken
+  only once they show a node card and answer `hello`.
 - **A client** asks the built-in trackers for `catalogHash` from a throwaway
   destination of its warm pool without `ip=`: it reads the swarm and never joins it.
   It keeps up to `kKnownNodes` node addresses, taken from trackers and from the
   `nodes` of answers, and drops a node after `kNodeFailures` failures in a row.
-
-A node that runs over SAM has no DHT and meets others through trackers and
-`hello` alone.
 
 ## 7. Publishing
 

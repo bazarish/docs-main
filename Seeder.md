@@ -23,12 +23,19 @@ has at the seeder.
 ## Sending a file to the seeder
 
 When a client sends a file over a torrent in any chat but a seeder's, it hands the
-torrent to every seeder that serves it (`service` `active`):
+torrent to every seeder that serves it (`service` `active`). For each seeder it makes
+a new destination of that file's own:
 
-- the `file` message to the chat carries each such seeder's `host` in
+- the `file` message to the chat carries the b32 of each such destination in
   `torrent.peers` (`api/FileTransfer.md`);
-- each seeder gets `seed`, `{"seed": {"torrent": <base64 .torrent>, "peers": [<b32>]}}`
-  - the torrent's metainfo and where its data is. No key and no name.
+- each seeder gets `seed`, `{"seed": {"torrent": <base64 .torrent>, "peers": [<b32>],
+  "keys": <base64 private keys>}}` - the torrent's metainfo, where its data is, and
+  the destination to seed it from. No key and no name.
+
+A seeder that takes the file brings that destination up at once, fetches the data
+from it, seeds it from it and announces the torrent from it on the public I2P
+trackers, for as long as it holds the file. Keys that are not a destination refuse
+the file as `refused`.
 
 A torrent whose `.torrent` is larger than `kMaxMediaBytes` is not handed to a
 seeder.
@@ -45,10 +52,8 @@ the seeder takes it, when the account sends `seed` for it again, and when the se
 uploads any of its data to a peer; the least wanted file is the one wanted longest
 ago. A lower limit set by the operator deletes the same way. A file larger than the
 whole quota is refused, and so is every file while the file limit is 0. It fetches
-the data from `peers` and seeds it from the account's own seeding destination, whose
-b32 is `host` in its state. That destination announces on no DHT and no tracker;
-peers find it only in `peers`. While the data has no peer, it asks again every 30
-seconds and sends the account `file.seed` at most every 10 minutes.
+the data from `peers`. While the data has no peer, it asks again every 30 seconds and
+sends the account `file.seed` at most every 10 minutes.
 
 ## Stopping
 
@@ -65,11 +70,11 @@ after taking it.
 `seeder.state` is a silent service message from the seeder:
 
 ```
-{ "service": "active", "host": <b32>, "used": <bytes>, "quota": <bytes>,
+{ "service": "active", "used": <bytes>, "quota": <bytes>,
   "files": [ {"infohash", "state", "percent", "peers"}, ... ] }
 ```
 
-`host` is present while `service` is `active`. `files` names only the files whose
+`files` names only the files whose
 state changed since the last `seeder.state`, at most 256 of them:
 
 | `state` | Meaning |
