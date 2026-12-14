@@ -22,7 +22,7 @@ Nothing is stored on the messaging server.
 ```
 "file": {
   "name": ..., "size": <plaintext bytes>, "sha256": <plaintext digest>, "mime": ...,
-  "torrent": { "infohash": <hex>, "key": <hex>, "peers": [<b32>, ...], "dht": {"host", "port"} },
+  "torrent": { "infohash": <hex>, "key": <hex>, "peers": [<b32>, ...] },
   "files": [ {"path", "size"}, ... ],
   "poster": <JPEG bytes>
 }
@@ -31,10 +31,8 @@ Nothing is stored on the messaging server.
 - `infohash` - the torrent's BEP 3 info hash.
 - `key` - 32 random bytes, the file key of an encrypted torrent. A plain torrent has
   no `key`.
-- `peers` - up to 8 b32 addresses that hold the data: the sender's seeding
+- `peers` - 1 to 8 b32 addresses that hold the data: the sender's seeding
   destination and the destinations of the seeders serving the sender (`Seeder.md`).
-- `dht` - a group host's DHT node, where the peers of a file posted in a group are
-  found (`Groups.md`). A file in a one-to-one chat has none.
 - `files` - a folder's files in order, each path `/`-separated UTF-8, 1 to 10000 of
   them. A path named twice, ignoring case, and an empty file are refused. A single
   file has none; a folder's `mime` is `inode/directory`.
@@ -64,8 +62,7 @@ Every file sent in a chat travels as an encrypted torrent:
   sizes of a folder's files; the `files` list in the message lays the stream out on
   disk.
 - Announced like any torrent: on the public DHT and the public I2P trackers, from
-  its own one-time destination. Peers also come from `peers` and `dht` in the
-  message.
+  its own one-time destination. Peers also come from `peers` in the message.
 
 Each torrent is seeded from its own one-time destination, so a sender's torrents
 are not linked by the sender's address. A seeder seeds all the torrents of one
@@ -74,7 +71,7 @@ account from one destination, which every message it serves names (`Seeder.md`).
 A received file passed on to another chat is the same torrent with the same key,
 and everyone who holds it seeds one swarm. When the passing device holds the data,
 the message names that device's destination. When it does not, the message names
-the `peers` and `dht` of the message it came in. Both add the seeders serving the
+the `peers` of the message it came in. Both add the seeders serving the
 passing account.
 
 A receiver may keep an encrypted single file as the torrent's ciphertext and
@@ -140,7 +137,7 @@ with no `key`.
 | Component | Role |
 |---|---|
 | `client-qt` | build, seed, fetch, verify and decrypt torrents; Downloads |
-| `bazarish-bot` | a bot account sends and fetches torrents; a group host keeps a DHT node; a seeder keeps and seeds the ciphertext |
+| `bazarish-bot` | a bot account sends and fetches torrents; a group host passes file posts on; a seeder keeps and seeds the ciphertext |
 | `gateway` | runs the torrents of its clients; the key stays in the client (`bazarish-server/gateway/PROTOCOL.md`, Torrents) |
 | `server-core` | carries only the `file` message and `file.seed` |
 | `facade-http` | nothing streams through a facade |
