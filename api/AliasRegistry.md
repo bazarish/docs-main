@@ -301,6 +301,9 @@ GET /api/view                                  -> relay frame (relays only)
 
 A relay that starts empty asks for `update?since=0`.
 
+A node that is building as many updates as it allows answers 503, and the
+relay asks again at its next poll.
+
 A relay view is a frame under `"bazarish registry view v1"` signed by the
 relay's key: `{headSeq, headHash, time, stuck?: {headSeq, reason}}`.
 
