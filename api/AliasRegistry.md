@@ -304,6 +304,10 @@ A relay that starts empty asks for `update?since=0`.
 A node that is building as many updates as it allows answers 503, and the
 relay asks again at its next poll.
 
+A relay picks a random id at start and adds it as `node=<id>` to every read it
+makes to take updates. A node that finds its own id there answers 421, and the
+relay leaves that address out: it is the relay itself.
+
 A relay view is a frame under `"bazarish registry view v1"` signed by the
 relay's key: `{headSeq, headHash, time, stuck?: {headSeq, reason}}`.
 
