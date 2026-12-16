@@ -237,27 +237,39 @@ that lost that choice still opens.
 
 A user is served by **exactly one server at a time**. The address and its keys
 belong to the account, not to the server, so a move changes nothing a contact
-holds. Moving S1 -> S2:
+holds. Only a primary device moves the account; a secondary device does not
+change its server by hand. Moving S1 -> S2:
 
-1. Register on S2.
-2. Register there the hash of every pass the account has issued: each is derived
-   from the account's delivery secret and the contact's fingerprint
-   (`Contacts.md`), so the client computes them again.
-3. A primary device delegates the same address to S2 with the same serving key,
-   and publishes the same card there; it is also the device that
-   renews the delegation. A secondary device joins S2 without a delegation of
-   its own.
-4. The client stops renewing the delegation on S1, which runs out by the end
-   of its term, and S1 stops publishing the address. What reached S1 meanwhile
-   stays there: the client does not fetch it or close the account on S1 by
-   itself.
+1. A primary device registers on S2, registers there the hash of every pass the
+   account has issued (each is derived from the account's delivery secret and the
+   contact's fingerprint, `Contacts.md`), publishes the same card and delegates
+   the same address to S2 with the same serving key.
+2. Once S2 serves the address, the device retires S1: it takes the address
+   offline there (an empty delegation, `api/ClientApi.md`) and leaves a
+   `device.account-server` notice naming S2 in the account's own mailbox on S1
+   (`DeviceSync.md`). Neither needs the address published, only S1 itself. While
+   S1 does not answer, the device keeps both and tries again whenever the link to
+   S1 or S1 itself may have come back; it remembers S1 across restarts. A
+   refusal from S1 ends it and is shown; an S1 that no longer holds the account
+   has nothing left to retire.
+3. Every other device of the account reads the notice the next time it reaches
+   S1, takes in all of its mail there, and registers itself on S2 as a device of
+   the account. It publishes nothing and changes nothing on S1.
 
 No card is sent to contacts and nothing on the wire tells anyone that the server
 changed: contacts deliver to the same address with the same key and pass.
-Deliveries that reach S1's lease set while senders still hold it fail and stay on
-the sender's client (standard send semantics), to be retried - messages are
-delayed, not lost. S1 need not be reachable for any of this: a move works the
-same when S1 is gone.
+Deliveries that reach S1's lease set while senders still hold it fail and stay
+on the sender's client (standard send semantics), to be retried. An S1 that was
+down when the account moved and comes back before the primary device reaches it
+publishes the address again until then, and mail it takes meanwhile waits there
+for the devices that still read S1. A device that has not reached S1 within the
+time S1 keeps a silent device (`DeviceSync.md`, Silence) misses the notice and
+is moved by adding it to the account again. The account stays on S1 with its
+address taken offline, until S1's own idle rule removes it.
+
+A change of a server's facades alone, with its fingerprint the same, is not a
+move: the primary device sends the same notice on the same server, and the
+other devices take the new facades.
 
 ### Alias owner keys
 
