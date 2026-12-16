@@ -40,24 +40,20 @@
   (recipient, pass, deliveryId) is sealed to the serving sealing key of the
   recipient's destination, whose private half the recipient's server holds
   (`InviteAnonymity.md`).
-- **Federation signing is per-destination too.** Each serving destination also
-  has its **own signing keypair**, bound to that destination together with its
-  serving sealing key - a `(destination, signing key, serving sealing key)`
-  group that is never reused on another destination.
-- **The account issues all three.** The destination's master key, its serving
-  sealing key and its signing key are made by the client together, kept in the
+- **Nothing signs live federation traffic.** The answer to a delivery is a MAC
+  under a key the sender put in the sealed envelope (`api/Federation.md`).
+- **The account issues both keys of an address.** The destination's master key
+  and its serving sealing key are made by the client together, kept in the
   account and its backup, and handed to the server with each delegation
   (`api/ClientApi.md`). A server operates them and generates no key of its own
   for an address; its own keys sign and seal only what concerns the server itself
   (its card and the facade tunnel). So an address and its keys do not depend on
-  the server that operates them, which is what lets an account move. The signing key is the only key that signs
-  live federation traffic (a delivery confirmation, `api/Federation.md`). The server
+  the server that operates them, which is what lets an account move. The server
   **root identity** signs only **outside** federation - the server card above
   (the `https://bazari.sh/#server` configuration link carries no signature, only the
   fingerprint that card is verified against, `api/Facade.md`) and the
-  server-service binding - so two users one server hosts share no signer and cannot be
-  clustered by a common server fingerprint: no two users share a destination, so
-  none share its signing key (`InviteAnonymity.md`).
+  server-service binding - so two users one server hosts cannot be clustered by a
+  common server fingerprint (`InviteAnonymity.md`).
 
 ## Certificates
 
@@ -145,7 +141,7 @@ the account issued anew.
 **Raising a new destination is one action**, and only a primary device takes
 it. A client offers a single
 destructive control - *New key* - and it mints a fresh offline key together with
-a fresh serving sealing key and signing key, delegates the address with them
+a fresh serving sealing key, delegates the address with them
 (`api/ClientApi.md`), publishes the card, hands the new master and keys to the
 account's own other devices (`device.i2p-master`, `DeviceSync.md`), and only then
 starts the fan-out. The keys follow the destination: the serving key is issued
@@ -247,8 +243,8 @@ holds. Moving S1 -> S2:
 2. Register there the hash of every pass the account has issued: each is derived
    from the account's delivery secret and the contact's fingerprint
    (`Contacts.md`), so the client computes them again.
-3. A primary device delegates the same address to S2 with the same serving and
-   signing keys, and publishes the same card there; it is also the device that
+3. A primary device delegates the same address to S2 with the same serving key,
+   and publishes the same card there; it is also the device that
    renews the delegation. A secondary device joins S2 without a delegation of
    its own.
 4. The client stops renewing the delegation on S1, which runs out by the end

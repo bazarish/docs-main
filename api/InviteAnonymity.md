@@ -145,21 +145,13 @@ none itself (`../Identity.md`).
 
 No serving sealing key is shared server-wide.
 
-## Per-destination signing key
+## Nothing signs a delivery's answer
 
-The same per-destination binding applies to the key that **signs** live
-federation traffic (a delivery confirmation, `Federation.md`). Each serving
-destination carries its own signing keypair, issued by the account with the
-destination and its serving sealing key - a `(destination, signing key, serving
-sealing key)` group, never reused on another destination:
-
-- Every dest is one user's own and has its own signing key, so the signer is
-  shared with nobody the dest and its serving sealing key are not shared with.
-
-Two users share an ack key **iff** they share a destination, so the signer leaks
-nothing the destination does not. The server **root identity** signs only
-outside federation (the server card / `https://bazari.sh/#server` link, `Facade.md`),
-never a federated message.
+No key signs live federation traffic: the answer to a delivery is a MAC under a
+key the sender put in the sealed envelope (`Federation.md`), so no signer ties
+two users of one server together. The server **root identity** signs only
+outside federation (the server card / `https://bazari.sh/#server` link,
+`Facade.md`), never a federated message.
 
 ## Nothing peer-visible names the server
 
@@ -182,9 +174,9 @@ Routing that changes is repaired by the `routing` field carried in every message
 ## How the user's card gets `dest_U` and the serving sealing key
 
 The client makes both: the destination is its own offline key, and it issues the
-serving sealing key and signing key with it. When it delegates the destination
+serving sealing key with it. When it delegates the destination
 (grant-gated; see `ServicePortal.md`) it hands the server the transient and the
-private halves of both keys, and the server answers with the assigned `dest`
+private half of that key, and the server answers with the assigned `dest`
 (brought up from the transient). The client folds the `dest` and the public
 serving sealing key into its self-signed contact card. The server keeps the keys
 it was handed and the dest<->mailbox mapping.
@@ -228,5 +220,5 @@ it was handed and the dest<->mailbox mapping.
 - Global passive I2P traffic-correlation is out of scope.
 
 Nothing a contact receives is shared across users of one server, and live
-federation carries no server-wide signer (a delivery confirmation is signed per
-destination).
+federation carries no signer at all (a delivery's answer is a MAC under a key
+from the sealed envelope).

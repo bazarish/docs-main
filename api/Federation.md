@@ -215,16 +215,13 @@ relays' addresses.
   signal.
 - No key signs live federation traffic. A delivery's answer is a MAC under the
   answer key its envelope carried (*Delivery framing*). Every serving destination
-  (each personal dest) is handed to the server by the account **with the
-  destination**, as a `(destination, signing key, serving sealing key)` group never
-  reused on another destination; the signing key of that group signs nothing on
-  the delivery path. The **server root identity** is
+  (each personal dest) is handed to the server by the account **with its serving
+  sealing key**, never reused on another destination. The **server root identity** is
   a separate crypto-identity used only **outside** federation - the server card /
   `https://bazari.sh/#server` configuration link (`Facade.md`) and the server-service
   binding - and never signs a federated message. Consequently two users the same
-  server hosts share no signing key and no fingerprint, so there is no
-  server-wide signer to cluster them as co-located. Since no two users ever share
-  a destination, no two users ever share a signer either.
+  server hosts share no key and no fingerprint that would cluster them as
+  co-located.
 
 ## Limits
 
