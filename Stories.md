@@ -73,7 +73,11 @@ whole (`api/FileTransfer.md`, Seeding).
 
 - `story.seen` `{ref}` tells the author a story was opened. A reader sends it once
   per story; its other devices learn it from `device.story-seen` `{ref, author}`.
-- A reaction is the ordinary `reaction` with `ref` = the story's id.
+- A reaction is the ordinary `reaction` with `ref` = the story's id and no other
+  text. The author's client keeps it on the story and also shows it in the chat
+  with the reader, as the reaction drawn large under its own copy of the story,
+  a reaction of words as large as one of an emoji. Taking a reaction back changes
+  only the story.
 - A reply is a `text` to the author with `story` = the story's id; the author shows
   it with its own copy of the story.
 - The author deletes a story with the ordinary `delete` (`ref` = its id) to its
