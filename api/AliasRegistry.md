@@ -50,7 +50,7 @@ case-folded, `kAliasMinLength` to `kAliasMaxLength`; the word up to
 ```
 L       = length of the name, one byte
 s       = Argon2id(pass = name, salt = kNameSalt, kNameArgon2)          32 bytes
-slotId  = SHA-256("bazarish registry slot v1" || L || s)
+slotId  = keyDigest("bazarish registry slot v1" || L || s)
 k       = HKDF-SHA256(ikm = s,  salt = slotId, info = "bazarish registry binding v1")
 with a word:
 s'      = Argon2id(pass = name "-" word, salt = kNameSalt, kNameArgon2)
@@ -59,7 +59,7 @@ k       = HKDF-SHA256(ikm = s', salt = slotId, info = "bazarish registry binding
 
 - `kNameArgon2` is cheap on purpose: it costs a scan of the log, not a lookup.
 - The registry knows a slot as the pair `(L, slotId)` and keys its state by
-  `slotKey = SHA-256("bazarish registry state key v1" || L || slotId)`. A grant
+  `slotKey = keyDigest("bazarish registry state key v1" || L || slotId)`. A grant
   with a wrong `L` takes a slot of its own that no client reads, and the real
   slot stays free.
 - `s` and `k` never leave the client.
@@ -90,7 +90,7 @@ ownerId    = keyDigest(c || q)
 
 ## 4. Log entries
 
-The log is an RFC 9162 Merkle tree (SHA-256); a leaf is the CBOR of one entry.
+The log is an RFC 9162 Merkle tree with keyDigest as its hash; a leaf is the CBOR of one entry.
 Every entry of a head has `prevHead.time < at <= head.time`.
 
 ```
@@ -132,8 +132,8 @@ rules body       {v, version, fromHeadSeq, prices}
 ## 5. State
 
 A sparse Merkle tree of depth 256 over `slotKey`. Bits are taken from the most
-significant bit of `slotKey` first. Leaf hash `SHA-256(0x00 || slotKey || leaf)`,
-node hash `SHA-256(0x01 || left || right)`, the empty leaf hash `SHA-256(0x02)`
+significant bit of `slotKey` first. Leaf hash `keyDigest(0x00 || slotKey || leaf)`,
+node hash `keyDigest(0x01 || left || right)`, the empty leaf hash `keyDigest(0x02)`
 and each empty subtree the node hash of two empty subtrees below it. A proof is
 `{empty, siblings}`: bit i of the 32-byte `empty` (most significant bit first)
 marks the sibling at depth i as an empty subtree, and `siblings` lists the
@@ -349,7 +349,7 @@ nothing.
 
 | op | body | answer |
 |---|---|---|
-| `deposit.open` | `{opId, claim: SHA-256(claimSecret), nonce}` | `{depositId, address}` signed |
+| `deposit.open` | `{opId, claim: keyDigest(claimSecret), nonce}` | `{depositId, address}` signed |
 | `deposit.state` | `{depositId, claimSecret}` | `{credits: [receipt], redeemedMicroUsd}` |
 | `deposit.quote` | `{depositId, claimSecret}` | `{rate, from, until}` |
 | `deposit.redeem` | `{opId, depositId, claimSecret, blinded: [{keyId, msg}], cell?}` | `[blindSig]` |

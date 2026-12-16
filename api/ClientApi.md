@@ -47,6 +47,12 @@ first call for it is made.
   the fingerprint of the server the hello is for, and a server refuses a hello
   signed for another fingerprint. The answer - the
   tunnel's lifetime - is sealed to that one-time key.
+  The session id is the first 32 hex digits of `keyDigest(secret)`; the session
+  MAC key is HKDF-SHA256(secret, salt = the session id, `bazarish session v2`)
+  and the tunnel key HKDF-SHA256(secret, salt = the session id, `bazarish tunnel v2`).
+  Until 2026-12-25 the hello and its answer carry `kdf: 2`; a hello without it
+  is from a client that derives these with SHA-256 and signs `v1`, and the
+  server answers it on those terms.
   Each sealing key **must be hybrid**: sealing needs the ML-KEM half, and a
   server whose sealing key is not X25519 with ML-KEM-768, or whose identity is
   not Ed25519 with ML-DSA-65, refuses to start.

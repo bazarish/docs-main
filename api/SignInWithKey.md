@@ -43,8 +43,10 @@ three things carry it:
 The **base string** names the request:
 
 ```
-"v1\n" + t + "\n" + METHOD + "\n" + target + "\n" + hex(sha256(body)) + "\n"
+"v2\n" + t + "\n" + METHOD + "\n" + target + "\n" + hex(keyDigest(body)) + "\n"
 ```
+
+`keyDigest(x)` is `SHA-256(x) XOR SHA3-256(x)`, the protocol's one hash.
 
 `target` is the request target exactly as sent: the path, and `?` and the query
 when there is one - a verifier that acts on a query parameter acts on what was
@@ -61,11 +63,12 @@ travels.
 | `X-Bazarish-Device` | in a device's request, in place of `X-Bazarish-Keys`: base64 of the device's certificate (`Identity.md`), whose keys are the signer's |
 | `X-Bazarish-Timestamp` | `t`, when it was signed |
 | `X-Bazarish-Nonce` | `n`, 16 random bytes, base64, fresh for every request |
-| `X-Bazarish-Sig-Classical` | base64 of the Ed25519 signature (RFC 8032, pure) over the signed string |
-| `X-Bazarish-Sig-Pq` | base64 of the ML-DSA-65 signature (FIPS 204, empty context) over the signed string |
+| `X-Bazarish-Sig-Classical-2` | base64 of the Ed25519 signature (RFC 8032, pure) over the signed string |
+| `X-Bazarish-Sig-Pq-2` | base64 of the ML-DSA-65 signature (FIPS 204, empty context) over the signed string |
+| `X-Bazarish-Sig-Classical`, `X-Bazarish-Sig-Pq` | the same two signatures over the `v1` string, which has `hex(sha256(body))` in place of `hex(keyDigest(body))`: until 2026-12-25 a signer sends both pairs, and a verifier checks the `-2` pair when it is present and the `v1` pair otherwise |
 
 Both halves sign the same bytes, and both must verify - one alone proves
-nothing. The five headers come to 8258 bytes with `X-Bazarish-Keys`.
+nothing.
 
 ### Verifying one
 
@@ -213,7 +216,7 @@ stops verifying; the user loads a fresh one.
 Produced by the client, `base64(JSON)`:
 
 ```json
-{"k": "...", "t": "1756600004", "n": "...", "c": "...", "p": "..."}
+{"k": "...", "t": "1756600004", "n": "...", "c": "...", "p": "...", "c2": "...", "p2": "..."}
 ```
 
 It is a signed request (section 1) whose five values travel as the blob's fields,
@@ -222,7 +225,7 @@ the challenge exactly as issued, the whole link. A login is signed by
 the account's root, so only a primary device signs one (`Identity.md`). The string signed is therefore
 
 ```
-"v1\n" + t + "\nBZ-LOGIN\n/portal/login\n" + hex(sha256(challenge)) + "\n" + n + "\n"
+"v2\n" + t + "\nBZ-LOGIN\n/portal/login\n" + hex(keyDigest(challenge)) + "\n" + n + "\n"
 ```
 
 | Field | Value of | Meaning |
@@ -230,8 +233,9 @@ the account's root, so only a primary device signs one (`Identity.md`). The stri
 | `k` | `X-Bazarish-Keys` | The signer's public keys, Ed25519 + ML-DSA. The verifier derives the fingerprint from them: this is *who signed*. |
 | `t` | `X-Bazarish-Timestamp` | When it was signed, a decimal string. Outside the freshness window the blob is invalid. |
 | `n` | `X-Bazarish-Nonce` | The per-request nonce, signed along with the rest. |
-| `c` | `X-Bazarish-Sig-Classical` | Ed25519 signature. |
-| `p` | `X-Bazarish-Sig-Pq` | ML-DSA-65 signature. |
+| `c2` | `X-Bazarish-Sig-Classical-2` | Ed25519 signature. |
+| `p2` | `X-Bazarish-Sig-Pq-2` | ML-DSA-65 signature. |
+| `c`, `p` | `X-Bazarish-Sig-Classical`, `X-Bazarish-Sig-Pq` | The `v1` pair, until 2026-12-25; a blob without `c2` and `p2` is verified on it. |
 
 The fixed method and path are a domain separator: a login blob is not a signature
 over any real API call, and no API signature is a login.
