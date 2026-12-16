@@ -184,14 +184,14 @@ after a quantum computer exists:
 - `sub` - the subscription id, in hex, equal to the one in the frame header;
 - `key` - a fresh 32-byte AES-256-GCM key for this subscription, base64;
 - `sentAt` - Unix seconds;
-- `sig` - an Ed25519 signature by the classical half of the watching device's
-  signing key over the ASCII string `bazarish presence watch v1` followed by the CBOR of the
-  watch without `sig`.
+- `sig` and `sigPq` - the Ed25519 and the ML-DSA-65 signatures of the watching
+  device's signing key over the ASCII string `bazarish presence watch v1` followed
+  by the CBOR of the watch without either.
 
-The signature is Ed25519 alone, the one exception to the rule that an identity
-signs with both halves (`Identity.md`). It is checked once, when the watch
-arrives, and a watch older than 120 seconds is dropped, so forging one later
-gains nothing. The seal is hybrid, because what it hides - who watches whom - is
+Both halves must verify against the device's certificate, as for every signature
+of an identity (`Identity.md`); the ML-DSA-65 half makes a watch about 5 KB, well
+within one datagram. It is checked once, when the watch arrives, and a watch
+older than 120 seconds is dropped, so forging one later gains nothing. The seal is hybrid, because what it hides - who watches whom - is
 worth recording now and reading later. Neither the device's signing key nor the
 epoch keys ever leave the account's devices, so a gateway that holds the day's
 reader key can neither read a watch nor forge one. A device that holds no

@@ -311,7 +311,12 @@ Content-Type: application/json
 
 The site finds the key by the nonce, opens the answer and checks that the
 challenge inside carries that nonce; an answer that does not open, or opens to
-another challenge, is refused (`403`).
+another challenge, is refused (`403`). An answer it took gets `200` with a
+receipt, the nonce sealed under the same key:
+
+```
+{"receipt": base64(seal("bazarish sign-in receipt v1", <the challenge's nonce>))}
+```
 
 ### The key
 
@@ -324,6 +329,7 @@ nonce until the sign-in ends. Both exchanges over I2P are sealed under it:
 seal(label, m) = nonce(12, random) || ChaCha20-Poly1305(HKDF-SHA256(key, salt = "", info = label), nonce, m)
 challenge fetched by at=:   seal("bazarish sign-in challenge v1", <the challenge link>)
 answer to the callback:     seal("bazarish sign-in answer v1", {"challenge", "blob"})
+receipt from the site:      seal("bazarish sign-in receipt v1", <the challenge's nonce>)
 ```
 
 The client's router may be a gateway, which reads whatever the application does
@@ -334,8 +340,11 @@ without it, and a verifier never sees it in a blob. A `sign?c=` link with a
 callback and no key can still be signed and its blob copied, but not sent. A
 challenge without a callback - pasted into a browser form - needs no key.
 
-A 2xx status means accepted; any other is shown as the site's refusal.
-The client follows no redirect and shows nothing of the answer's body. What the
+A 2xx status with a receipt that opens to the challenge's nonce means accepted;
+a 2xx without one is shown as a wrong answer, since only the site holds the key a
+receipt is sealed under and a gateway could otherwise claim the blob arrived.
+Any other status is shown as the site's refusal. The client follows no redirect
+and shows nothing of the answer's body. What the
 site does next is its own: it verifies (section 4) and lets in the browser that
 showed the challenge, which it finds by the challenge's nonce.
 

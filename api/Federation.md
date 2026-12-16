@@ -39,13 +39,13 @@ Over the connected stream, one delivery is:
 
 ```
 request:  {"op":"deliver","sealed":<base64>,"len":<N>}\n   then N raw payload bytes
-stored:   {"delivered":true,"deliveryId":<id>,"signerPub":<base64>,"sig":<base64>}\n
-refused:  {"delivered":false,"errorCode":<code>,"errorMessage":<text>}\n
+stored:   {"delivered":true,"deliveryId":<id>,"mac":<hex>}\n
+refused:  {"delivered":false,"errorCode":<code>,"errorMessage":<text>,"deliveryId":<id>,"mac":<hex>}\n
 ```
 
 Both ops arrive on the user's serving destination, served by three accept workers and one frame dispatcher; `deliver` runs the delivery pipeline (dedup -> admission -> size/quota -> store), `card` answers from the stored card. A stream carries one frame: its header line is at most 64 KiB, and the stream is closed 45 seconds after it opens. An unreadable frame, an unknown op or a payload claiming more than 2 MiB is answered `DELIVERY_REJECTED`.
 
-The confirmation is carried **in that reply**: on storing the envelope the recipient signs the ASCII string `bazarish delivered v1` and a line feed followed by the `deliveryId` with the **serving destination's own per-destination signing key** (`signerPub` carries the public half; see *Authentication*), never with the server's root identity. The reply is the only available path, the dialling party being a client on an address that publishes no leaseset and accepts no inbound connections. The sending client accepts a `delivered` result **only** when it names the id it sent and the signature over that id verifies against the `signerPub` carried in the same reply; an unsigned or incorrectly signed claim is treated as no answer. The key is not checked against anything else, so the signature alone proves nothing about who answered. What protects the confirmation is that `deliveryId` is sealed inside the envelope, so only a server that unsealed it can state it, and that the reply comes back over the I2P stream the client opened to the recipient's destination, which I2P authenticates (point 5 of *Message delivery flow*). For a contact request a `delivered` result does not mean the request was stored: a request naming a mailbox this destination does not serve gets the same signed answer and is discarded (`../Contacts.md`, Anti-enumeration).
+The answer is carried **in that reply**, and every answer, stored or refused, carries `mac`: HMAC-SHA256, under the answer key the envelope carried, of the ASCII string `bazarish delivery answer v1`, a line feed, the `deliveryId`, a line feed, `1` for stored or `0` for refused, a line feed, the error code (empty when stored) and a line feed, in lowercase hex. The answer key travels only inside the envelope sealed to the recipient's serving key from the root-signed card, so only the server that unsealed the envelope can write a valid answer. The sending client accepts an answer **only** when it names the id it sent and its `mac` holds; an answer without one, or with a wrong one, is treated as no answer, whether it claims storage or refusal. A node in the middle of the stream, such as a gateway the client runs I2P through, can therefore neither claim a delivery nor refuse one. An envelope that does not open gets an answer without `mac`, which the client treats as no answer. The reply is the only available path, the dialling party being a client on an address that publishes no leaseset and accepts no inbound connections. For a contact request a `delivered` result does not mean the request was stored: a request naming a mailbox this destination does not serve gets the same signed answer and is discarded (`../Contacts.md`, Anti-enumeration).
 
 A destination is reachable once its leaseset is published. After a restart the netDb can still hold the leaseset of the previous process, whose tunnels are gone, until it expires: its last lease ends ten minutes after its newest tunnel was built. A delivery into such a leaseset gets no answer.
 
@@ -106,6 +106,8 @@ DeliveryEnvelope:
     mailbox: <recipient UID>
     pass: <delivery pass>                   # absent for class "contact"
     deliveryId: <the sender's name for this envelope>   # idempotency / dedup
+    payload: <keyDigest of the payload>     # the server refuses a payload that does not match
+    answer: <32 random bytes>               # the key the answer to this delivery is MACed under
   payload: <E2E blob>                       # opaque to every server-side component
 ```
 
@@ -125,10 +127,10 @@ DeliveryEnvelope:
 3. Recipient's server unseals and processes in strict order:
    1. **deliveryId dedup** - if the `deliveryId` is still pending in the mailbox, or is in the retained **seen-deliveryId set** (every admitted id, kept independently of the blob until the TTL sweep ages it out), respond success. This makes client retries idempotent and blocks replays of an already-delivered envelope, on both admission paths - and with a reusable pass it is the only thing that does;
    2. **admission** - for `content`, hash the presented pass and look it up in the mailbox's registered set (`../Contacts.md`); no match -> `DELIVERY_REJECTED`, and nothing is consumed. For `contact`, which presents nothing, the size cap below IS the admission;
-   3. **size/quota checks** - explicit typed errors (`STORAGE_FULL`, `MESSAGE_TOO_LARGE`), revealed only past a valid pass; a contact request that does not fit the quota is answered `CONTACT_RATE_LIMITED`, the answer of the contact-request bounds below. The order is significant: size is checked only past admission, so a payload with an invalid pass gets the same answer on every destination, and nothing on this path tells whether a fingerprint is served here;
+   3. **size/quota checks** - explicit typed errors (`STORAGE_FULL`, `MESSAGE_TOO_LARGE`); then the payload must match the digest its envelope names, or `DELIVERY_REJECTED`, revealed only past a valid pass; a contact request that does not fit the quota is answered `CONTACT_RATE_LIMITED`, the answer of the contact-request bounds below. The order is significant: size is checked only past admission, so a payload with an invalid pass gets the same answer on every destination, and nothing on this path tells whether a fingerprint is served here;
    4. **rate** - `content` is limited per pass, 120 a minute; `contact` per sending I2P destination, one a day (below). Both refuse with `CONTACT_RATE_LIMITED`. They come after dedup, so a retry of an envelope already stored is answered as stored, never refused;
    5. **store** as pending content, and add the `deliveryId` to the seen set.
-4. Recipient's server -> sending client: the confirmation is returned **in the reply on the same stream**, signed over the stored `deliveryId` with the signing key of the destination that admitted it. No other path is available, the client having dialled from an address that accepts no inbound connections. The client accepts a `delivered` result only when that signature over the delivery id it sent verifies against the `signerPub` in the same reply; an unsigned claim is treated as no answer. For a contact request the confirmation does not mean the request was stored (`../Contacts.md`, Anti-enumeration).
+4. Recipient's server -> sending client: the answer is returned **in the reply on the same stream**, MACed under the answer key from the envelope (*Delivery framing*). No other path is available, the client having dialled from an address that accepts no inbound connections. The client accepts an answer, stored or refused, only when its `mac` holds; any other is treated as no answer. For a contact request the confirmation does not mean the request was stored (`../Contacts.md`, Anti-enumeration).
 5. A reply constitutes an answer, and a typed refusal ends the delivery. An unknown pass or an oversized payload is **final**: repeating the delivery does not change the outcome. A full mailbox (`STORAGE_FULL`) or a rate limit (`CONTACT_RATE_LIMITED`) is **transient**: the same delivery is accepted once the owner's devices have taken their mail in or the limit has passed, and the sender may repeat it later. An attempt without a reply does not end the delivery: the sending client keeps it, and no server holds it or retries it on another party's behalf. A stream the recipient's destination answered on and that then ended before the reply shows the destination online, and the delivery is repeated at once on a new stream. After an attempt the destination never answered, the next attempt to that destination is made only on a leaseset newer than the one the unanswered attempt used:
    - the sender asks the netDb for the recipient's leaseset again, past the copy it holds, which stays as it is, right after the unanswered attempt, every 30 seconds after it, and whenever something arrives from that contact; a leaseset published later than the one it held opens the way at once;
    - a sender whose router cannot look a leaseset up past its copy tries the delivery again every 30 seconds;
@@ -211,13 +213,12 @@ relays' addresses.
   federation traffic - destinations are self-standing and the root only certifies
   offline; this keeps the connection origin from being a server-identifying
   signal.
-- The only key that signs live federation traffic is the **per-destination
-  signing key**: every serving destination (each personal
-  dest) carries its own signing keypair, issued by the account **with the
-  destination** and its serving sealing key and handed to the server with each
-  delegation - a `(destination, signing key, serving sealing key)` group, never
-  reused on another destination. It signs that
-  destination's delivery confirmations and nothing else. The **server root identity** is
+- No key signs live federation traffic. A delivery's answer is a MAC under the
+  answer key its envelope carried (*Delivery framing*). Every serving destination
+  (each personal dest) is handed to the server by the account **with the
+  destination**, as a `(destination, signing key, serving sealing key)` group never
+  reused on another destination; the signing key of that group signs nothing on
+  the delivery path. The **server root identity** is
   a separate crypto-identity used only **outside** federation - the server card /
   `https://bazari.sh/#server` configuration link (`Facade.md`) and the server-service
   binding - and never signs a federated message. Consequently two users the same

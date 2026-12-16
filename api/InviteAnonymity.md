@@ -217,8 +217,8 @@ it was handed and the dest<->mailbox mapping.
 - **Accountability** rests on the pass for mail (120 a minute each) and on the
   connecting destination for a contact request (one a day each). The server root key **never** signs live
   federation traffic; destinations are self-standing and the root only certifies
-  offline. Each destination signs its own delivery confirmations with its own
-  per-destination signing key (above), so the signer is never server-wide.
+  offline. A delivery's answer is a MAC under a key the sender put in the sealed
+  envelope (`Federation.md`), so nothing server-wide stands behind it.
 
 ## Residual disclosure
 

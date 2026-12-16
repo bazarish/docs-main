@@ -184,6 +184,11 @@ head = frame under "bazarish registry head v1", signed by the master's head key:
 - **`epoch`** is the master's fencing number. It grows by one at every change of
   the node that signs (section 8.1). A head of a lower `epoch` than one already
   seen is refused, and a relay stops on it.
+- **A client keeps the newest head it has taken**, its `epoch` and `seq`, in a file
+  of the device, and refuses an answer whose newest head is older: a node in the
+  middle, such as a gateway, cannot serve it a recorded head to undo a change it
+  has already seen. A chain started anew has to begin at an `epoch` above the
+  old chain's, or a client that saw the old chain refuses it.
 - **Clock bound.** A relay or a client refuses a head whose `time` is more than
   `kClockSkewSeconds` ahead of its own clock.
 - A head carries no token counts: a count that moves with each redeem would
@@ -259,7 +264,7 @@ The client holds the master's and the built-in relays' names.
 ```
 GET  /peer/card    -> the node's card: {v, kind: "bazarish peer card", sealing}
                       signed by its identity
-POST /peer         hybrid_seal(sealing, kid, frame([request, replyKey, padAnswer]))
+POST /peer         hybrid_seal(sealing, kid, frame([request, replyKey, padAnswer, sentAt, nonce]))
                    -> 200, hybrid_seal(replyKey, kid, frame(answer))
 ```
 
@@ -272,6 +277,10 @@ POST /peer         hybrid_seal(sealing, kid, frame([request, replyKey, padAnswer
   one request, and whether the answer is padded. The node opens it, answers it
   as the plain request would be answered, and seals the answer, status and body,
   to that key. A body that does not open is `400` in the clear.
+- **`sentAt` and `nonce`**: the client's Unix time and 16 random bytes. A node
+  refuses, with `400` in the clear, a request whose `sentAt` is more than 300
+  seconds from its own clock or whose `nonce` it has taken within that window, so
+  a request recorded on the way cannot be run twice.
 - **`kid`** is the first 16 bytes of `keyDigest` of the recipient's sealing key.
 - **The frame** is a 4-byte big-endian length, the message and zeros. Through a
   gateway, whose operator is the client's router and sees every byte the
