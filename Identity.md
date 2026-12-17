@@ -237,8 +237,9 @@ that lost that choice still opens.
 
 A user is served by **exactly one server at a time**. The address and its keys
 belong to the account, not to the server, so a move changes nothing a contact
-holds. Only a primary device moves the account; a secondary device does not
-change its server by hand. Moving S1 -> S2:
+holds. Only a primary device moves the account. A secondary device may only
+follow by hand: given S2, it registers there as a device of the account,
+publishes nothing and does not retire S1. Moving S1 -> S2:
 
 1. A primary device registers on S2, registers there the hash of every pass the
    account has issued (each is derived from the account's delivery secret and the
@@ -247,9 +248,15 @@ change its server by hand. Moving S1 -> S2:
 2. Once S2 serves the address, the device retires S1: it takes the address
    offline there (an empty delegation, `api/ClientApi.md`) and leaves a
    `device.account-server` notice naming S2 in the account's own mailbox on S1
-   (`DeviceSync.md`). Neither needs the address published, only S1 itself. While
-   S1 does not answer, the device keeps both and tries again whenever the link to
-   S1 or S1 itself may have come back; it remembers S1 across restarts. A
+   (`DeviceSync.md`). Neither needs the address published, only S1 itself. Only
+   a server that has served the account is retired: the device keeps the
+   fingerprint of the last server that answered its mail wait, and a server it
+   never got an answer from (a mistyped one, or one the account never reached)
+   is left without anything sent to it. While S1 does not answer, the device
+   tries again for 7 days from the move: for the first 10 minutes whenever the
+   link to S1 or S1 itself may have come back, then every 30 minutes, and every
+   hour in the last 2 days. The tries survive a restart of the app. After 7 days
+   the device stops and says that the other devices are to be moved by hand. A
    refusal from S1 ends it and is shown; an S1 that no longer holds the account
    has nothing left to retire.
 3. Every other device of the account reads the notice the next time it reaches
@@ -259,13 +266,24 @@ change its server by hand. Moving S1 -> S2:
 No card is sent to contacts and nothing on the wire tells anyone that the server
 changed: contacts deliver to the same address with the same key and pass.
 Deliveries that reach S1's lease set while senders still hold it fail and stay
-on the sender's client (standard send semantics), to be retried. An S1 that was
-down when the account moved and comes back before the primary device reaches it
-publishes the address again until then, and mail it takes meanwhile waits there
-for the devices that still read S1. A device that has not reached S1 within the
-time S1 keeps a silent device (`DeviceSync.md`, Silence) misses the notice and
-is moved by adding it to the account again. The account stays on S1 with its
-address taken offline, until S1's own idle rule removes it.
+on the sender's client (standard send semantics), to be retried.
+
+An S1 that is up moves every device on its own. An S1 that is down when the
+account moves is covered from both sides:
+
+- if it comes back within the 7 days, it publishes the address again until the
+  primary device reaches it, and mail it takes meanwhile waits there for the
+  devices that still read S1;
+- if it was down for more than 7 days, it publishes no address at start
+  (`api/Federation.md`); an address is served there again only after a primary
+  device of its account reaches S1, and a secondary device does not bring it
+  back. The notice never reached S1 in this case, so **the other devices are
+  moved to S2 by hand**: S2 is entered as the server on each of them.
+
+A device that has not reached S1 within the time S1 keeps a silent device
+(`DeviceSync.md`, Silence) misses the notice and is moved the same way. The
+account stays on S1 with its address taken offline, until S1's own idle rule
+removes it.
 
 A change of a server's facades alone, with its fingerprint the same, is not a
 move: the primary device sends the same notice on the same server, and the

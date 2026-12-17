@@ -4,7 +4,11 @@
 
 - Delivery between servers is **I2P-only**.
   Each user's serving destination runs its
-  own STREAM accept loop and is persisted so addresses are stable across restarts;
+  own STREAM accept loop and is persisted so addresses are stable across restarts.
+  A running server stamps the time at least every 10 minutes; a server that
+  starts more than 7 days after its last stamp brings up no stored address and
+  waits for an authenticated request from a primary device of each account
+  before serving its address again (`Identity.md`, Moving to another server);
   a first-contact `op:card` is answered on those same destinations. The server's
   only published I2P addresses of its own are the facade's, for its clients
   (`Facade.md`). Outbound discovery fetches (a
