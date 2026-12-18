@@ -306,6 +306,7 @@ GET /api/keys                                  -> [{doc, stopped}]: every token 
 GET /api/update?since=<headSeq>                -> the signed head, the entries, leaves and
                                                   cells added or changed since that head
 GET /api/view                                  -> relay frame (relays only)
+GET /api/status                                -> the node's own report on itself
 ```
 
 A relay that starts empty asks for `update?since=0`.
@@ -319,6 +320,29 @@ relay leaves that address out: it is the relay itself.
 
 A relay view is a frame under `"bazarish registry view v1"` signed by the
 relay's key: `{headSeq, headHash, time, stuck?: {headSeq, reason}}`.
+
+A status is a node's report on itself, unsigned: a monitor checks the head
+through `/api/head` and `/api/consistency`, not through it. Every node answers
+
+```
+{v, time, startedAt, role,
+ head: {seq, time, logSize},
+ keys: {known, issuing}}
+```
+
+where `issuing` counts the token keys that issue at `time`. A master or
+standby adds `signing?: {headUntil, denoms}` while it holds a certified head
+key: the end of that certificate and how many token keys it signs with. A
+relay adds
+
+```
+master: {ok, contact?, applied?}
+chain:  {ok, stuckAt?, reason?}
+peers:  {known, answering?}
+```
+
+`master.ok` means its source answered within three polls; `chain.ok` means no
+entry was refused.
 
 ### 8.4 Writes (master only, sealed)
 
