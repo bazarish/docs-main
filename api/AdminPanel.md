@@ -283,21 +283,22 @@ them.
 
 A fresh install has no `admin` key at all (or an empty one), and that is not an
 error: it is an **unclaimed** panel. In that state `/` and `/login` redirect to
-`/setup`, which asks for one signature and assigns the panel to the key that
-provides it. The panel says so on its console at startup, because that is where
+`/setup`, which asks for one signature and the token the panel writes to
+`manage.token` in its state directory, and assigns the panel to the key that
+provides both. The panel says so on its console at startup, because that is where
 the person who installed it is looking:
 
 ```
-no administrator configured yet: open http://127.0.0.1:8460/setup and sign in -
-the first key to sign there administers this panel
+no administrator yet: open http://127.0.0.1:8460/setup and sign in with the token
+from manage.token in the state directory
 ```
 
 The claim is first-come, checked and written under one lock, so two people
 opening the wizard at the same moment cannot both become the owner. The moment
 it succeeds `/setup` stops answering and redirects to `/login` permanently;
-the only way back to it is editing the config file manually. **The window is open from the first start until that first
-signature**, so a panel that will be reachable from outside should be claimed
-before it is published, or published only after it is claimed.
+the only way back to it is editing the config file manually. The token is new on
+every start and readable only by the panel's user, so a visitor who reaches
+`/setup` before the owner cannot claim the panel.
 
 Removing the last administrator through the panel is refused for the same
 reason: an empty list would reopen the wizard to whoever found the page next.
