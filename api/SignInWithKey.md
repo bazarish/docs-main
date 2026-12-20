@@ -19,7 +19,7 @@ side in Go, Rust, Python and JavaScript.
 
 A signed request is five values that say who made it, when, and that nothing in
 it was changed. It is the project's one signature scheme for authentication, and
-three things carry it:
+four things carry it:
 
 - a **login blob** (section 3);
 - the client API's **first contact**: the tunnel hello, which carries the five
@@ -30,7 +30,10 @@ three things carry it:
   certificate (`X-Bazarish-Device`, below) instead of `X-Bazarish-Keys`;
 - every **operator call** - from the admin panel to a service, and between the
   messaging server and the server service - where the callee then requires the
-  signer's fingerprint to be in its configured operator set (`AdminPanel.md`).
+  signer's fingerprint to be in its configured operator set (`AdminPanel.md`);
+- every **management call** from the app to a host it manages - a server's admin
+  panel, a gateway, a bot host (`Architecture.md`, 19) - which names the host it
+  is for (*Naming the host*, below).
 
 ### Encodings
 
@@ -63,12 +66,24 @@ travels.
 | `X-Bazarish-Device` | in a device's request, in place of `X-Bazarish-Keys`: base64 of the device's certificate (`Identity.md`), whose keys are the signer's |
 | `X-Bazarish-Timestamp` | `t`, when it was signed |
 | `X-Bazarish-Nonce` | `n`, 16 random bytes, base64, fresh for every request |
-| `X-Bazarish-Sig-Classical-2` | base64 of the Ed25519 signature (RFC 8032, pure) over the signed string |
-| `X-Bazarish-Sig-Pq-2` | base64 of the ML-DSA-65 signature (FIPS 204, empty context) over the signed string |
-| `X-Bazarish-Sig-Classical`, `X-Bazarish-Sig-Pq` | the same two signatures over the `v1` string, which has `hex(sha256(body))` in place of `hex(keyDigest(body))`: until 2026-12-25 a signer sends both pairs, and a verifier checks the `-2` pair when it is present and the `v1` pair otherwise |
+| `X-Bazarish-Sig-Classical` | base64 of the Ed25519 signature (RFC 8032, pure) over the signed string |
+| `X-Bazarish-Sig-Pq` | base64 of the ML-DSA-65 signature (FIPS 204, empty context) over the signed string |
 
 Both halves sign the same bytes, and both must verify - one alone proves
 nothing.
+
+### Naming the host
+
+One account administers several hosts, and the same key is an administrator on
+each. A management call therefore names the host it is for: its signed string is
+
+```
+"v3\n" + fingerprint + "\n" + the signed string above
+```
+
+where `fingerprint` is the fingerprint of the host's node key, the one its
+management link names. The host rebuilds the string with its own fingerprint, so
+a call one host received does not verify at another.
 
 ### Verifying one
 
@@ -233,9 +248,8 @@ the account's root, so only a primary device signs one (`Identity.md`). The stri
 | `k` | `X-Bazarish-Keys` | The signer's public keys, Ed25519 + ML-DSA. The verifier derives the fingerprint from them: this is *who signed*. |
 | `t` | `X-Bazarish-Timestamp` | When it was signed, a decimal string. Outside the freshness window the blob is invalid. |
 | `n` | `X-Bazarish-Nonce` | The per-request nonce, signed along with the rest. |
-| `c2` | `X-Bazarish-Sig-Classical-2` | Ed25519 signature. |
-| `p2` | `X-Bazarish-Sig-Pq-2` | ML-DSA-65 signature. |
-| `c`, `p` | `X-Bazarish-Sig-Classical`, `X-Bazarish-Sig-Pq` | The `v1` pair, until 2026-12-25; a blob without `c2` and `p2` is verified on it. |
+| `c` | `X-Bazarish-Sig-Classical` | Ed25519 signature. |
+| `p` | `X-Bazarish-Sig-Pq` | ML-DSA-65 signature. |
 
 The fixed method and path are a domain separator: a login blob is not a signature
 over any real API call, and no API signature is a login.
