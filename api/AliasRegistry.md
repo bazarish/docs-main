@@ -544,7 +544,7 @@ are written. Then:
 
 1. The op is sent from a fresh destination.
 2. On an answer, one transaction finalizes the new tokens to `held`, moves the
-   inputs to `spent`, stores the receipt and closes the entry.
+   inputs to `spent` and closes the entry. The receipt is not kept.
 3. A refusal that names an input as spent by another op moves that input to
    `spent`; a refusal because a key no longer issues or accepts closes the
    entry, and the client makes a new op with a new `opId` under the current key;
@@ -643,14 +643,25 @@ exchange would void the code; instead the wallet takes back every code within
 |---|---|---|
 | Anyone with the log | slots, lengths, terms, transfers, owner keys | descriptors; names longer than a scan of the log can reach |
 | Who knows a name | its descriptor, its history of owner keys | other names of the same owner |
-| Built-in relay | the above, which slots and cells are read | names it cannot scan for |
-| Master | the above, deposits and their amounts, the timing of ops, which first deposit made which cell | which deposit paid for which slot, which slots are one account's |
+| Built-in relay | the above, which slots and cells are read, and which of them one destination reads | names it cannot scan for |
+| Master | the above, deposits and their amounts, the timing of ops, which first deposit made which cell | descriptors, names it cannot scan for |
 
 A scan of the log with the cheap `kNameArgon2` reaches every name up to five
 characters in hours and every dictionary word; names beyond that, and any name
 with a word, stay out of reach.
 
-The timing of ops is the leak left. The client renews a name for one year
+What ties an account's slots together is how the client reaches the registry.
+A wallet reads its slots and its cell, and the master's head before each op,
+through one destination for a whole session, so the relay it reads through,
+and the master for the head, see the slots and the cell of one account side by
+side. After an op on a slot the client writes its cell at once, so anyone with
+the log sees that slot's op and a change of one cell in consecutive heads; the
+cell is made in the same `deposit.redeem` that names the deposit, so the master
+can follow a deposit to the cell and from the cell to every slot written beside
+it. The amount and time of a redeem and of the op that spends its tokens tie a
+deposit to a purchase as well.
+
+The timing of ops is the other leak. The client renews a name for one year
 `kRenewLeadSeconds` before its expiry plus a random delay below
 `kRenewSpreadSeconds`, each name on its own, and never makes two ops from one
 destination. Names bought together still expire on one day and are renewed

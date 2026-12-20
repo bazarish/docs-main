@@ -79,9 +79,11 @@ The history already on a device is not under any of these keys: the transcript i
 kept decrypted inside the account database, which only its passphrase protects.
 A deleted message, and the old text of an edited one, is overwritten in the
 database and taken out of its write-ahead log in the same step. The secrets the
-code holds itself - keys, session secrets, the plaintext it opens - are wiped
-after use; copies of a message's text elsewhere in the app's memory are dropped,
-not guaranteed to be wiped.
+code holds as raw key bytes - session and epoch keys, the plaintext it opens -
+are wiped after use. A private key while it is PEM or DER text (as it is read,
+saved or packed into a backup), a passphrase as it comes from the input field,
+and copies of a message's text elsewhere in the app's memory are dropped, not
+guaranteed to be wiped.
 
 Pairing a device takes a one-shot destination, a key in the link and a four-digit
 code. Without the key no guess is counted, and ten wrong codes under it take the
@@ -111,9 +113,8 @@ carries no outgoing mail, so it does not learn whom the user writes to
 
 The server can refuse service, delay or drop mail, and confirm a delivery it then
 discards. A read receipt is the only end-to-end proof of arrival (`Messages.md`).
-The server cannot publish anything in the user's name: the contact card carries
-the signature of one of the user's devices, under a certificate from the
-account's root.
+The server cannot publish anything in the user's name: the contact card is
+signed by the account's root, which only the user's primary devices hold.
 
 A user opens the server service's portal in a browser to finish registration on a
 moderated server. The portal sees what the browser's connection shows
@@ -182,6 +183,15 @@ the device to the destinations it uses. This is open whenever the router starts
 knowing too few routers, the first start included. It is a minor risk,
 accepted: it is how the stock i2pd router reseeds by default (`api/Facade.md`).
 
+A reseed host sees the IP address of each device that fetches from it, and
+when. The reseed a descriptor names is chosen by the server's operator, so
+whoever runs it learns the IP address of each device that starts from that
+descriptor, at the moment it is about to register. When the descriptor names
+none, or none of those it names produced a network database, the router turns
+to the public hosts built into i2pd. Each of them sees the IP address and the
+time, as for any i2pd router, and nothing that marks the device as Bazarish:
+the request is the stock router's (`client-qt/docs/I2pRouter.md`).
+
 ## I2P routers
 
 A router that carries a tunnel sees encrypted traffic between its neighbours.
@@ -201,7 +211,9 @@ knows). It holds no key of the server or of a user.
 
 A descriptor is enough to fetch the card and send a contact request. Neither
 names a presence address, so it tells nothing about when the user is online. The
-card shows how many devices the account has and which of them are primary. Requests are
+card shows the ids of the devices the account has revoked, how many revocations
+there were, and the id of the primary device that made its epoch keys
+(`Identity.md`, Contact card). Requests are
 bounded per destination: 3 a minute, 30 waiting, and one a day from each sending
 address (`api/Federation.md`, Limits). A destination answers a card fetch for its
 own user only (`Contacts.md`).
