@@ -106,7 +106,7 @@ request to send it as a file, and nothing is delivered.
 What a message may carry besides its media is fixed, so the room left for the
 media is too. Of the 512 KiB, sealing takes 1200 bytes (`kHybridSealOverheadBytes`,
 the hybrid frame around a body of 64 KiB or more), and the heaviest picture, voice
-or file message spends 18356 more on everything that is not its bytes or its text
+or file message spends 18412 more on everything that is not its bytes or its text
 (`kMediaMessageReserveBytes`: the first reply's `bootstrap` block with its two
 epoch keys, the `auth` block with both signatures and the device certificate,
 `knows` with 32 device ids, a reply to a message id of 64 bytes, a `partOf` of
@@ -226,6 +226,7 @@ self-message names (`DeviceSync.md`) - each of this shape:
   "type": <content-type string>,
   "id":   <e2e id: what this message is called between the two ends>,
   "from": <sender fingerprint>,
+  "to":   <recipient fingerprint: the account the letter is for; the sender's own for a self-message>,
   "sentAt": <unix milliseconds>,   // client send clock; drives ordering and the displayed time
   "replyTo": <id>,            // optional
   "after": <id>,              // optional: the message the sender's chat held last; see Ordering
@@ -244,18 +245,21 @@ delivery pass is *admission*: it says somebody the recipient issued a pass to
 put this in their mailbox, not which of their correspondents it was. The seal
 says only who may read. `from` on its own is a claim by the sender, so every
 envelope carries the author's own proof: the id of the device that wrote it and
-that device's two signatures over the CBOR of the envelope with the `auth` key
-removed. Hybrid, like every identity statement here - both signatures must
-verify.
+that device's two signatures over the ASCII bytes `bazarish-letter-v1` followed
+by the CBOR of the envelope with the `auth` key removed. Hybrid, like every
+identity statement here - both signatures must verify.
 
 A receiver determines the author from the signature, not from `from`: the
 signatures must verify under the keys of the named device's certificate
 (`Identity.md`), that certificate's root is the author, it must be what `from`
-claims, and the account's card must not revoke the device. An envelope
+claims, the account's card must not revoke the device, and `to` must be the
+receiving account's own fingerprint. An envelope
 that fails any test is consumed before it reaches a chat, a contact entry or the
 user. Without this an admitted contact could put another contact's name on a
 message and have it filed in that other conversation, and a revoked device could
-go on writing in its account's name.
+go on writing in its account's name. Without `to` a contact could pass a
+letter signed for it, a `chat.clear` among them, on to a third account, where it
+would read as genuine.
 
 **The certificate travels until the recipient knows the device.** Every message to
 a contact carries `knows`: the ids of the recipient's devices whose certificates
