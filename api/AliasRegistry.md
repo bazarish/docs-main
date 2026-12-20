@@ -67,7 +67,8 @@ k       = HKDF-SHA256(ikm = s', salt = slotId, info = "bazarish registry binding
 ## 3. Owner keys
 
 ```
-nameSeed   = HKDF-SHA256(ikm = the account root's raw Ed25519 private key,
+nameSeed   = HKDF-SHA256(ikm = the account root's raw Ed25519 private key (32 bytes)
+                               || its ML-DSA-65 private key sk (FIPS 204 skEncode, 4032 bytes),
                          salt = "", info = "bazarish registry name seed v1"), 32 bytes;
            every primary device has it, since it holds the root
 ownerSeed  = HKDF-SHA256(ikm = nameSeed, salt = slotId,
