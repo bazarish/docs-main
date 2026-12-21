@@ -93,6 +93,8 @@ user chooses before it is fetched.
   the author of the newest post with that file. For the account's own file, sent
   from another of its devices, the ask goes to the account's own devices instead
   (`DeviceSync.md`).
+  An ask is taken only for a file shared in that chat: from any other
+  correspondent it starts nothing.
 - A fetched file is seeded for 5 minutes after it is whole. A peer taking data in
   those minutes moves its end an hour on. The account's own file
   fetched by another of its devices is seeded as the sender seeds it: an hour, on

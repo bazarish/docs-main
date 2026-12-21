@@ -432,9 +432,7 @@ nothing.
   redeemed into tokens; the cents stay on the deposit.
 - **Receipt**: a master frame `{receiptId, op hash, includeBeforeSeq}`. For
   `slot.buy` and `slot.renew` the `receiptId` is the one in the `grant` or
-  `renew` entry. If no head
-  up to `includeBeforeSeq` carries the write, the receipt and that head are the
-  proof that the master took it and did not include it.
+  `renew` entry.
 
 **Refusals.** A refused op spends nothing and changes nothing.
 
@@ -652,10 +650,10 @@ characters in hours and every dictionary word; names beyond that, and any name
 with a word, stay out of reach.
 
 What ties an account's slots together is how the client reaches the registry.
-A wallet reads its slots and its cell, and the master's head before each op,
-through one destination for a whole session, so the relay it reads through,
-and the master for the head, see the slots and the cell of one account side by
-side. After an op on a slot the client writes its cell at once, so anyone with
+Each wallet operation runs on a destination made for it alone: an op with the
+head read before it, or a pass that reads the account's slots and its cell. The
+relay and the master see what one operation reads side by side, and no
+destination serves a second operation. After an op on a slot the client writes its cell at once, so anyone with
 the log sees that slot's op and a change of one cell in consecutive heads; the
 cell is made in the same `deposit.redeem` that names the deposit, so the master
 can follow a deposit to the cell and from the cell to every slot written beside
@@ -696,7 +694,7 @@ within one spread of each other.
 | Token denominations, USD | 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000 |
 | Token key | RSA-4096, RFC 9474 RSABSSA-SHA384-PSS-Randomized |
 | `kKeyIssueSeconds` | 1 year |
-| `kKeyAcceptSeconds` | 2 years |
+| `kKeyAcceptSeconds` | 3 years |
 | `kKeyNoticeSeconds` | 30 days |
 | `kTokenRefreshLeadSeconds` | 180 days |
 | `kGiftReturnLeadSeconds` | 7 days |

@@ -53,6 +53,9 @@ Every `content` envelope a group host sends carries one additive block:
   receives from the host already tells their client it is a group.
 - All six fields are required. A block missing one is rejected with the
   envelope, as any malformed envelope is.
+- A client takes the block only from a contact whose card names a group host
+  (`kind` `chat`); from any other account the block is ignored and the
+  envelope reads as an ordinary message.
 - `members` is the count of members. In a `group`, whose member list every
   member sees, it is current. In a `channel` it is a snapshot the host refreshes
   **once an hour**, so the count does not tell members the moment somebody
