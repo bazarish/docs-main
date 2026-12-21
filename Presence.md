@@ -199,7 +199,7 @@ current epoch key of a contact sends that contact no watch.
 
 The holder drops a watch whose type or `sub` does not match, whose `from` is
 not one of its readers, whose `dev` is not an active device of that `from`, whose
-`sig` does not verify against that device's Ed25519 key, or whose `sentAt` is more than
+`sig` and `sigPq` do not both verify against that device's Ed25519 and ML-DSA-65 keys, or whose `sentAt` is more than
 120 seconds away from its own clock.
 
 A **renew** is sealed under the subscription key. A **state** is sealed under a

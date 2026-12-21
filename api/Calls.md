@@ -156,6 +156,10 @@ that against, is for that client's implementation to document.
   `refused`, and does not ring. The settings travel only to the account's own
   devices and are published nowhere; the refusal conveys nothing beyond
   unavailability at that moment.
+- **Presence hidden.** While the account hides its presence, the callee sends
+  none of these automatic answers: no `call.ring`, and no `call.decline` with
+  `busy` or `refused`. The caller learns nothing until the user answers or
+  declines, and the call ends when the ringing window closes.
 - **Loss.** A receiver decodes each datagram as it arrives. A datagram whose
   sequence is not past the last one played is dropped, and a gap of up to five
   frames (100 ms) is filled by Opus loss concealment.
