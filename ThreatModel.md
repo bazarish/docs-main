@@ -198,7 +198,9 @@ A router that carries a tunnel sees encrypted traffic between its neighbours.
 Every published destination is a b33, so a floodfill holds only encrypted lease
 sets and cannot list the destinations behind them (`Identity.md`). Tunnel length
 is the user's setting; call media always uses one hop (`Architecture.md`, decision
-6b).
+6b), so the router next to a caller sees the caller's IP address and the call's
+stream, and routers next to both callers can tell by timing who is calling whom
+(`api/Calls.md`, Tunnels).
 
 ## The facade
 

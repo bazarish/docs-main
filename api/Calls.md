@@ -23,10 +23,13 @@ An audio frame always fits in a single datagram, so nothing is ever fragmented.
 
 The media destination uses **minimal-length tunnels** (one hop each way, no
 length variance) regardless of the tunnel profile the user picked for everything
-else, the setting with the largest effect on latency and jitter for realtime media. This does not weaken identity anonymity: the media destination is
-one-time and unlinked from the user's identity destination, so a short tunnel
-there exposes nothing about who the user is. Variance is off so the path length
-cannot change mid-call.
+else, the setting with the largest effect on latency and jitter for realtime media.
+The media destination is one-time and unlinked from the user's identity
+destination. The router at the single hop next to a user sees that user's IP
+address and a steady stream of datagrams for as long as the call lasts. Whoever runs the hops next to both callers can match the two streams
+by timing and learn that the two IP addresses are in a call with each other. The
+content stays encrypted end to end. Variance is off so the path length cannot
+change mid-call.
 
 ### Path probes
 
