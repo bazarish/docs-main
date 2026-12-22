@@ -8,7 +8,7 @@ A server stores incoming content only if the sender is an approved contact of th
 
 A **delivery pass** is a 256-bit value the recipient's client derives for one correspondent and delivers to them over the E2E channel. It does not expire, it is not spent, and every device that correspondent writes from presents the same one.
 
-- The value is derived: `sha256(the account's static delivery secret || that correspondent's fingerprint)`. The secret is drawn once with the account, travels with its backup, and never leaves it. So an account keeps no list of what it issued, every device of it arrives at the same value for the same correspondent, and a restored device can write from its first sync.
+- The value is derived: `HMAC-SHA256(the account's static delivery secret, "bazarish delivery pass v1" || that correspondent's fingerprint)`. The secret is drawn once with the account, travels with its backup, and never leaves it. So an account keeps no list of what it issued, every device of it arrives at the same value for the same correspondent, and a restored device can write from its first sync.
 - The recipient's client registers the **hash** of the pass with its own server (`POST /v1/messaging/passes`). The sender presents the pass itself, so what is on a server's disk recognises a delivery and cannot produce one.
 - A sender attaches the pass to each message, inside the sealed envelope (see `api/Federation.md`) - readable by the recipient's server only.
 - The recipient's server hashes the presented pass and looks it up in the mailbox's registered set. Absence of a match is a rejected delivery. Nothing is consumed: the same value admits the next message.

@@ -62,10 +62,10 @@ whoever takes it with its password opens what those keys open.
 
 The files a client keeps beside the account database - a file kept in the app as
 its torrent's ciphertext, and the notes on a file that plays while it comes - are in
-the account's file store. Every byte and every name there goes through AES-256-CTR
-under `HMAC-SHA256(secret, "bz-filestorage")`, where the secret is a random value in
-the account database, each file under a stream of its own that starts at
-`HMAC(key, "iv" || its name)`, a note rewritten whole with a fresh nonce added
+the account's file store. With `key = HMAC-SHA256(secret, "bz-filestorage")`, where
+the secret is a random value in the account database, every byte there goes through
+AES-256-CTR under `HMAC(key, "cipher")`, each file under a stream of its own that
+starts at `HMAC(key, "iv" || its name)`, a note rewritten whole with a fresh nonce added
 after the name; a file whose name is never read back is named
 `HMAC(key, "name" || the message id)`. A torrent's metainfo, magnet link and record
 of the pieces in are kept in the account database. A disk taken from a device whose
