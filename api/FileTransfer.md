@@ -95,6 +95,9 @@ user chooses before it is fetched.
   (`DeviceSync.md`).
   An ask is taken only for a file shared in that chat: from any other
   correspondent it starts nothing.
+- A fetch that came from a chat or a story and has had no peer giving data for 10
+  minutes stops and says that no one is seeding the file. What it has is kept, and
+  the user goes on with it from there. A torrent added in Downloads keeps looking.
 - A fetched file is seeded for 5 minutes after it is whole. A peer taking data in
   those minutes moves its end an hour on. The account's own file
   fetched by another of its devices is seeded as the sender seeds it: an hour, on
