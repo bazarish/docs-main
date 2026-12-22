@@ -393,6 +393,7 @@ nothing.
 | `slot.record` | `{opId, L, slot, record}` | receipt |
 | `slot.offer` | `{opId, L, slot, offer}` or `{opId, L, slot, revoke}` | receipt |
 | `slot.accept` | `{opId, L, slot, offer, accept}` | receipt |
+| `cell.make` | `{opId, tokens, cell}` | receipt |
 | `cell.put` | `{opId, cellId, seq, salt, ct, sig}` | receipt, or `CELL_SEQ` with the current cell |
 
 - **`deposit.open`** costs a puzzle, for an address is a subaddress the wallet
@@ -471,10 +472,19 @@ cell      = {key: cellKey, seq, writtenAt, salt,
   write on a stale cell is refused with the current one, and the client merges
   (section 10). Only the holder of `cellKey` can make a cell at its `cellId`,
   so a deleted cell's place stays its owner's.
-- **Created inside the first `deposit.redeem`** (its `cell` field: `{cellKey,
-  salt, ct, sig}`, the `cellId` derived from `cellKey`), which takes `kCellFeeUsd` from that deposit and
-  returns nothing for it. The client makes no other cell, and it does not
-  accept a name by transfer before the account has one.
+- **Created once, for `kCellFeeUsd`**, with a `cell` field `{cellKey, salt, ct,
+  sig}`, the `cellId` derived from `cellKey`, `seq` 1. A `cell` whose `cellId` is
+  taken is refused.
+  - Inside the first `deposit.redeem` of a wallet without a cell: the fee is
+    taken from that deposit.
+  - By `cell.make`, whose `tokens` add up to exactly `kCellFeeUsd`. The client
+    sends it on its own after a token code worth more than `kCellFeeUsd` was
+    taken into a wallet without a cell, and otherwise when the user asks. It
+    first reads the cell: one made by another device is taken as it is, and
+    nothing is paid. The sealed state leaves the paying tokens out.
+- **A wallet without a cell** receives and gives tokens, buys, renews, binds and
+  takes names. It lives in that device's account database alone and is not
+  restored on another device.
 - **Size**: `kCellBytes`, every write. An op whose result would not fit is
   refused by the client before it is made; the client consolidates tokens by
   exchange before it gets there.
@@ -643,7 +653,7 @@ exchange would void the code; instead the wallet takes back every code within
 | Anyone with the log | slots, lengths, terms, transfers, owner keys | descriptors; names longer than a scan of the log can reach |
 | Who knows a name | its descriptor, its history of owner keys | other names of the same owner |
 | Built-in relay | the above, which slots and cells are read, and which of them one destination reads | names it cannot scan for |
-| Master | the above, deposits and their amounts, the timing of ops, which first deposit made which cell | descriptors, names it cannot scan for |
+| Master | the above, deposits and their amounts, the timing of ops, which first deposit made which cell, unless `cell.make` did | descriptors, names it cannot scan for |
 
 A scan of the log with the cheap `kNameArgon2` reaches every name up to five
 characters in hours and every dictionary word; names beyond that, and any name
@@ -654,9 +664,9 @@ Each wallet operation runs on a destination made for it alone: an op with the
 head read before it, or a pass that reads the account's slots and its cell. The
 relay and the master see what one operation reads side by side, and no
 destination serves a second operation. After an op on a slot the client writes its cell at once, so anyone with
-the log sees that slot's op and a change of one cell in consecutive heads; the
-cell is made in the same `deposit.redeem` that names the deposit, so the master
-can follow a deposit to the cell and from the cell to every slot written beside
+the log sees that slot's op and a change of one cell in consecutive heads; a
+cell made in the `deposit.redeem` that names the deposit lets the master
+follow a deposit to the cell and from the cell to every slot written beside
 it. The amount and time of a redeem and of the op that spends its tokens tie a
 deposit to a purchase as well.
 
