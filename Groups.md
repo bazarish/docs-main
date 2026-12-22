@@ -348,6 +348,9 @@ A member who left and writes again joins again (*Joining*), under the same name.
 A member who sends the `bot.command` `settings` gets a message of their own that
 names their name in the chat and carries two inline buttons: the `contactable`
 switch and **Change name** (`rename`). Pressing the switch redraws that message.
+One who left or was excluded is told instead that they are not in the group and
+that any message asks to join, one choosing a name is asked for it, and one whose
+request waits is told so; a blocked one gets no answer.
 The host relays neither the command nor the answer. A client offers `settings` in
 the group chat's header as **Account settings**, the way it offers a bot's menu
 (`Bots.md`).
