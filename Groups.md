@@ -189,8 +189,9 @@ current text, so an edit made before it is not sent again.
 A contact request repeated under the same id by someone already on the way in
 or in - naming, waiting for an admin, or a member - is answered with the accept
 alone: the host does not ask for a name again, admit again or send the
-history again. A request under a new id is a contact added anew, and joining
-starts over.
+history again. A request under a new id is a contact added anew: a member stays
+one and receives the history again, without a new decision by the admins, and for
+anyone else joining starts over. The text of a contact request is never relayed.
 
 ## Names
 
@@ -342,6 +343,8 @@ on the list 30 days later is a dead account: they leave, what waits for them is
 withdrawn, the host stops sending, and the member count drops.
 
 A member who left and writes again joins again (*Joining*), under the same name.
+Where that lets them in at once, the message is relayed as a post like any other;
+where it waits for an admin, its text goes to the admins with the request.
 
 ## Settings
 
