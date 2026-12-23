@@ -45,14 +45,16 @@ Every `content` envelope a group host sends carries one additive block:
            "write":   <bool>,         // this recipient may post
            "admin":   <bool>,         // this recipient is an admin
            "at":      <unix ms>,      // when the host computed this block
-           "timer":   <int> }         // the group's auto-delete timer, seconds
+           "timer":   <int>,          // the group's auto-delete timer, seconds
+           "history": { "total": <int>, "done": <int> } }   // only while history is on its way
 ```
 
 - It rides on **every** envelope: posts, edits, deletes, reaction counts, the
   host's own prompts and `contact.accept`. So the first message a member ever
   receives from the host already tells their client it is a group.
-- All six fields are required. A block missing one is rejected with the
-  envelope, as any malformed envelope is.
+- All fields but `history` are required. A block missing one is rejected with
+  the envelope, as any malformed envelope is, and so is one whose `history` has
+  `total` below 1 or `done` outside 0 to `total`.
 - A client takes the block only from a contact whose card names a group host
   (`kind` `chat`); from any other account the block is ignored and the
   envelope reads as an ordinary message.
@@ -178,7 +180,7 @@ file, without naming who asked. The host holds no copy of the file.
    edits the card for every admin to say who decided. Requests no admin has
    decided are also listed in the host's own interface.
 5. A member who is in receives the last N posts (N chosen by the owner, 0
-   allowed) and from then on every new one.
+   allowed) and from then on every new one (*History*).
 
 Everything waiting for a member goes out together: posts, edits, deletes and
 reaction counts are packed into one envelope in the order they happened, oldest
@@ -190,8 +192,34 @@ A contact request repeated under the same id by someone already on the way in
 or in - naming, waiting for an admin, or a member - is answered with the accept
 alone: the host does not ask for a name again, admit again or send the
 history again. A request under a new id is a contact added anew: a member stays
-one and receives the history again, without a new decision by the admins, and for
+one and receives the history again (*History*), without a new decision by the admins, and for
 anyone else joining starts over. The text of a contact request is never relayed.
+
+## History
+
+The posts a member receives on joining go strictly from the oldest to the newest,
+each envelope after the one before it was stored, and any post made meanwhile
+follows them. While they are on their way the host says so in the `group` block:
+
+- `history.total` is how many posts the host has for this member, fixed when they
+  join. The member's own posts are not among them.
+- `history.done` is how many of them the member holds once this message is read.
+  Each post of the history carries its own count, the last one `done` equal to
+  `total`. Posts deleted on the way make `done` step over them.
+- A block without `history` means there is none on its way: the member may write
+  as `write` says. A group with nothing to give never sends the field.
+- When what was left is deleted, so that no post carries the last count, the host
+  ends the history with any message whose block has no `history`: an empty
+  `group.reactions`.
+
+The client shows no composer until the group has answered. While `done` is below
+`total` it shows the progress in place of the composer; the composer appears with
+the last post, if `write` allows it. A post that carries `history` raises no
+notification and counts as read. Posts are placed by the host's `sentAt`, and a
+post whose `after` is not held is placed by its `sentAt` alone.
+
+A member who left and comes back by writing receives what they missed since, up to
+the last N posts. One who sends a new contact request receives the last N posts.
 
 ## Names
 
