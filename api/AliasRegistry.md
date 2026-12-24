@@ -629,17 +629,22 @@ exchange would void the code; instead the wallet takes back every code within
 ## 12. Client resolution
 
 1. Derive `L`, `s`, `slotId`, `k`.
-2. Ask the built-in relays and the master for `/api/slot/<L>/<slotId>`.
+2. Put the built-in relays and the master in a random order and ask the first
+   `kLookupAnswers` of them for `/api/slot/<L>/<slotId>`. A node that is silent,
+   whose answer does not check out (step 3) or whose head is older than one the
+   client has taken before is replaced by the next in that order, until
+   `kLookupAnswers` answers are in or no node is left. The owner of a slot, who
+   acts on its newest state, asks every node instead.
 3. Check each answer: the head (section 7, rule 1), the state proof against
    `stateRoot`, the leaf's `term`, `record.sig`.
 4. Take the answers:
    - none checks out -> the registry is unavailable;
-   - one checks out, the others are silent -> use it;
+   - only one checks out -> use it;
    - two heads where one extends the other -> use the newer;
    - two heads of one `epoch` that do not extend each other, or two leaves with
      one `seq` and different content -> refuse.
-5. The client keeps no head between lookups: each lookup is judged on the
-   answers it gets.
+5. The client keeps the `epoch` and `seq` of the newest head it has taken. When
+   every answer that checks out is older, the lookup is refused.
 6. Open `record.ct` with `k`, the state judged at the head's `time`:
    - no slot, or a free one -> the name is free;
    - a frozen slot -> the name is taken and points nowhere, whatever its
@@ -713,6 +718,7 @@ within one spread of each other.
 | `kGiftReturnLeadSeconds` | 7 days |
 | `kMaxDeposits` | 10 |
 | `kRemovalNoticeSeconds` | 7 days |
+| `kLookupAnswers` | 3 |
 
 `kYearSeconds` through `kTokenRefreshLeadSeconds` and the prices are the
 `rules` set of section 4: they change only by a new version in the log.

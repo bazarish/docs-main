@@ -104,7 +104,8 @@ a fingerprint the destination does not serve. Integrity is still the `fp` anchor
 
 A name is looked up in the alias registry (`AliasRegistry.md`). The client
 derives the name's slot and the key of its record from the name itself, reads
-the slot with its proof from the built-in relays and the master, checks every
+the slot with its proof from three nodes picked at random among the built-in
+relays and the master, checks every
 answer against the built-in root, and opens the record to get the descriptor.
 It then runs the card fetch above with it.
 
