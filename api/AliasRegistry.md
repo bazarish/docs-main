@@ -108,9 +108,9 @@ rules body       {v, version, fromHeadSeq, prices}
 ```
 
 - `offer` = owner frame over `{slot, termIndex, from: ownerId, to: newOwnerKey,
-  expiresAt}` under `"bazarish registry offer v1"`. `termIndex` is the log index
+  expiresAt, seq}` under `"bazarish registry offer v1"`. `termIndex` is the log index
   of the entry that began the current owner's term, so an offer never outlives
-  the term it was made in.
+  the term it was made in. `seq` is the slot's `offerSeq` once the offer is posted.
 - `accept` = frame over the same `offer` bytes under
   `"bazarish registry accept v1"`, signed by `newOwnerKey`.
 - `denom-key`, `denom-stop` and `rules` are signed by the root; the others are
@@ -141,7 +141,7 @@ marks the sibling at depth i as an empty subtree, and `siblings` lists the
 others from the root down.
 
 ```
-leaf      = {v, L, slot, lastSeq,
+leaf      = {v, L, slot, lastSeq, offerSeq,
              term:   {owner, priceUsd, expiresAt, logIndex}?,      from the log
              record: {seq, salt, ct, sig}?,                        the owner's
              offer?}                                               the owner's
@@ -223,7 +223,10 @@ it would refuse is never signed, and the write that made it is refused.
      denomination yet.
 4. Every changed leaf: `term` is what the log gives; `record.seq` above
    `lastSeq`, `lastSeq` updated; `record.sig` and `offer` by the current owner;
-   `record.ct` exactly `kRecordPadBytes` plus the tag.
+   `record.ct` exactly `kRecordPadBytes` plus the tag. `offerSeq` never goes back
+   and grows with every offer posted, revoked or accepted; a held offer's `seq` equals it.
+   The master takes one write a head, so `record.seq` and `offerSeq` grow by at
+   most the number of heads the update spans, and by exactly one across one head.
 5. `stateRoot` equals the tree rebuilt.
 6. Every changed cell (section 9): `cellId = keyDigest(cellKey)`; `sig` by
    `cellKey`; `seq` above the previous (the master takes a write only at
