@@ -188,7 +188,7 @@ is its own, not any account's.
 
 A client asks `kSearchNodes` known nodes at once, checks every listing (section 1),
 drops removals and the listings of accounts it holds a newer listing of, and
-shows the results in shown order with the median age. Each result shows the name,
+shows the results in shown order with the median age, anew with every answer. Each result shows the name,
 the kind, the about text, the aliases and the account's fingerprint shortened.
 
 ## 9. Who sees what
