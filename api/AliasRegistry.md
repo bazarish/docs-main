@@ -331,10 +331,12 @@ through `/api/head` and `/api/consistency`, not through it. Every node answers
 ```
 {v, time, startedAt, role,
  head: {seq, time, logSize},
- keys: {known, issuing}}
+ keys: {known, issuing},
+ counts: {aliases, cells}}
 ```
 
-where `issuing` counts the token keys that issue at `time`. A master or
+where `issuing` counts the token keys that issue at `time`, `aliases` the aliases
+in force and `cells` the wallet cells; the counts may be a minute old. A master or
 standby adds `signing?: {headUntil, denoms}` while it holds a certified head
 key: the end of that certificate and how many token keys it signs with. A
 relay adds
