@@ -55,6 +55,21 @@ whole quota is refused, and so is every file while the file limit is 0. It fetch
 the data from `peers`. While the data has no peer, it asks again every 30 seconds and
 sends the account `file.seed` at most every 10 minutes.
 
+## The account's other devices
+
+Once the seeder's server has signed for `seed`, the device that sent it tells the
+account's other devices in `device.message` (`DeviceSync.md`), under the same `id`:
+
+```
+{ "type": "seed", "file": {"infohash", "name", "mime", "size", "encrypted"} }
+```
+
+Every device shows the file in the seeder's chat and can delete it. The device that
+deletes it sends `seed.stop` and, once the seeder's server has signed for it, `delete`
+in `device.message`. A `seed` still undelivered is withdrawn instead, and the other
+devices never hear of it. The seeder never gets this form of `seed`, and a video
+story's torrent has none.
+
 ## Stopping
 
 `seed.stop` with `infohash` drops one file; with `{"all": true}` it drops every file
